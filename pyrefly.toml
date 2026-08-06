@@ -1,0 +1,24 @@
+# Pins the type checker to this project's uv-created virtualenv.
+# Without this, the language server falls back to whatever interpreter the
+# editor happens to have selected (msys64's Python, in practice) and reports
+# every third-party import as unresolved even though the code runs fine.
+python-interpreter = ".venv/Scripts/python.exe"
+
+project-includes = [
+    "agents/**/*.py",
+    "api/**/*.py",
+    "graph/**/*.py",
+    "ocr/**/*.py",
+    "storage/**/*.py",
+    "tax/**/*.py",
+    "tests/**/*.py",
+    "config.py",
+    "main.py",
+]
+
+project-excludes = [
+    ".venv/**",
+    "data/**",
+    "frontend/**",
+    "**/__pycache__/**",
+]

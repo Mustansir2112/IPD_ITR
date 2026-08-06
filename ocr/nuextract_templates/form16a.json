@@ -1,0 +1,15 @@
+{
+  "employee_name": "string - name of the employee (deductee)",
+  "employee_pan": "string - 10 character PAN of the employee",
+  "employer_name": "string - name of the employer (deductor)",
+  "employer_tan": "string - 10 character TAN of the employer",
+  "employer_pan": "string - PAN of the employer",
+  "assessment_year": "string - e.g. 2025-26",
+  "financial_year": "string - e.g. 2024-25",
+  "quarter_1_tds": "number - TDS deposited for quarter 1",
+  "quarter_2_tds": "number - TDS deposited for quarter 2",
+  "quarter_3_tds": "number - TDS deposited for quarter 3",
+  "quarter_4_tds": "number - TDS deposited for quarter 4",
+  "total_amount_paid": "number - total amount credited to the employee",
+  "tds_total": "number - total tax deducted and deposited for the year"
+}

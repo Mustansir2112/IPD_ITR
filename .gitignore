@@ -1,0 +1,14 @@
+venv/
+.venv/
+.env
+data/uploads/
+data/outputs/
+data/sessions.db
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+node_modules/
+frontend/dist/
+.env
+.env.example

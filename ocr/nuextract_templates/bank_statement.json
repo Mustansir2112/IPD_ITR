@@ -1,0 +1,16 @@
+{
+  "account_holder_name": "string - name on the account",
+  "account_number": "string - bank account number",
+  "bank_name": "string - name of the bank",
+  "ifsc_code": "string - IFSC code of the branch",
+  "statement_period_from": "string - start date of the statement",
+  "statement_period_to": "string - end date of the statement",
+  "estimated_annual_gross": "number - estimated annual gross income inferred from recurring salary credits",
+  "total_salary_credits": "number - sum of all credits that look like salary",
+  "salary_credit_count": "number - how many salary style credits appear",
+  "average_monthly_salary_credit": "number - average value of a salary credit",
+  "interest_credited": "number - total savings or FD interest credited",
+  "total_credits": "number - sum of all credits in the period",
+  "total_debits": "number - sum of all debits in the period",
+  "closing_balance": "number - balance at the end of the statement period"
+}

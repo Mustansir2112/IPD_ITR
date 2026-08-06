@@ -1,0 +1,20 @@
+{
+  "gross_salary": "number - total salary before any deductions (Section 17(1))",
+  "basic_salary": "number - basic pay component",
+  "hra_received": "number - house rent allowance received",
+  "special_allowance": "number",
+  "lta_received": "number - leave travel allowance",
+  "other_allowances": "number",
+  "hra_exemption": "number - HRA exempted under Section 10(13A)",
+  "lta_exemption": "number",
+  "other_exemptions": "number",
+  "standard_deduction": "number - should be 75000 for FY 2024-25",
+  "professional_tax": "number",
+  "net_taxable_salary": "number - after exemptions and Section 16 deductions",
+  "deduction_80c": "number - employer recorded 80C investments",
+  "deduction_80ccd1": "number - NPS contribution via employer",
+  "deduction_80d": "number - health insurance premium",
+  "other_deductions": "number",
+  "total_taxable_income_as_per_form16": "number",
+  "tds_as_per_form16": "number - total TDS for the financial year"
+}

@@ -1,0 +1,15 @@
+{
+  "pan": "string - 10 character PAN of the assessee",
+  "name": "string - name of the assessee",
+  "assessment_year": "string - e.g. 2025-26",
+  "financial_year": "string - e.g. 2024-25",
+  "total_tds_salary": "number - total TDS on salary (Part A of Form 26AS)",
+  "total_tds_non_salary": "number - TDS other than salary (Part A1/A2)",
+  "total_tcs": "number - tax collected at source (Part B)",
+  "advance_tax_paid": "number - advance tax paid (Part C)",
+  "self_assessment_tax_paid": "number - self assessment tax (Part C)",
+  "total_tax_credit": "number - total of all tax credits available",
+  "interest_income_reported": "number - interest income reported by banks",
+  "employer_name": "string - name of the deductor for salary TDS",
+  "employer_tan": "string - TAN of the deductor for salary TDS"
+}

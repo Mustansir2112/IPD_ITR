@@ -1,0 +1,96 @@
+import { Send } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+
+import type { DiscoveryInterrupt } from "../../types";
+import { Spinner } from "../ui/Spinner";
+
+interface ChatTurn {
+  question: string;
+  answer: string;
+}
+
+export function DiscoveryChat({
+  interrupt,
+  history,
+  onAnswer,
+  submitting,
+}: {
+  interrupt: DiscoveryInterrupt;
+  history: ChatTurn[];
+  onAnswer: (answer: string) => void;
+  submitting: boolean;
+}) {
+  const [draft, setDraft] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // A new question should be immediately answerable without reaching for the
+  // mouse, since this is a rapid back-and-forth.
+  useEffect(() => {
+    setDraft("");
+    inputRef.current?.focus();
+  }, [interrupt.question]);
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const answer = draft.trim();
+    if (!answer || submitting) return;
+    onAnswer(answer);
+  }
+
+  return (
+    <div className="flex flex-col">
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-ink-900">
+          A few questions about your deductions
+        </h2>
+        <span className="tabular text-xs text-ink-500">
+          Question {interrupt.question_number} of up to {interrupt.max_questions}
+        </span>
+      </div>
+
+      <div className="max-h-64 space-y-3 overflow-y-auto pr-1">
+        {history.map((turn, index) => (
+          <div key={index} className="space-y-1.5">
+            <p className="text-sm text-ink-700">{turn.question}</p>
+            <p className="ml-auto w-fit max-w-[80%] rounded-lg bg-ink-100 px-3 py-1.5 text-sm text-ink-900">
+              {turn.answer}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-4 rounded-lg border border-ink-200 bg-ink-50 px-4 py-3">
+        <p className="text-sm font-medium leading-relaxed text-ink-900">
+          {interrupt.question}
+        </p>
+      </div>
+
+      <form onSubmit={submit} className="mt-3 flex gap-2">
+        <input
+          ref={inputRef}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          disabled={submitting}
+          placeholder="Type your answer, or say you have none"
+          className="flex-1 rounded-lg border border-ink-200 px-3 py-2 text-sm text-ink-900 outline-none placeholder:text-ink-300 focus:border-ink-500 disabled:bg-ink-50"
+        />
+        <button
+          type="submit"
+          disabled={!draft.trim() || submitting}
+          className="flex items-center gap-1.5 rounded-lg bg-ink-700 px-4 py-2 text-sm font-semibold text-white hover:bg-ink-900 disabled:cursor-not-allowed disabled:bg-ink-300"
+        >
+          {submitting ? (
+            <Spinner className="h-4 w-4 text-white" />
+          ) : (
+            <Send className="h-4 w-4" aria-hidden="true" />
+          )}
+          Send
+        </button>
+      </form>
+      <p className="mt-2 text-xs text-ink-500">
+        Answer in plain language. Amounts like "20000 a month" or "1.5 lakh" are
+        understood.
+      </p>
+    </div>
+  );
+}

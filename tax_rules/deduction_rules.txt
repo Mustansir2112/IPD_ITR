@@ -1,0 +1,89 @@
+CHAPTER VI-A DEDUCTION RULES - FINANCIAL YEAR 2024-25 / ASSESSMENT YEAR 2025-26
+
+Every deduction described in this document is available only under the old tax regime unless the paragraph explicitly says otherwise. Under the new regime the only Chapter VI-A deductions that survive are Section 80CCD(2) for the employer's National Pension System contribution, Section 80CCH for the Agniveer Corpus Fund, and Section 80JJAA for additional employee cost in a business.
+
+The overall ceiling for Section 80C, Section 80CCC and Section 80CCD(1) taken together is Rs 1,50,000 per financial year. This combined limit is imposed by Section 80CCE. A taxpayer who contributes Rs 1,50,000 to the Public Provident Fund has exhausted the entire ceiling and gets nothing further from a life insurance premium or an equity linked savings scheme in the same year.
+
+Employees Provident Fund contributions deducted from an employee's salary qualify under Section 80C. Many salaried taxpayers have already used a large part of their Rs 1,50,000 ceiling through EPF alone without realising it, so the correct starting point for planning is to read the EPF figure from the salary slip or Form 16 before recommending fresh investment.
+
+Public Provident Fund deposits qualify under Section 80C. The account has a fifteen year maturity, a minimum annual deposit of Rs 500 and a maximum annual deposit of Rs 1,50,000. Interest earned and the maturity amount are both fully exempt from tax, which makes PPF an exempt-exempt-exempt instrument.
+
+Equity Linked Savings Schemes are mutual funds that qualify under Section 80C and carry the shortest lock-in of any Section 80C instrument at just three years. The three year lock-in runs separately for each instalment where the investment is made through a systematic investment plan, so each monthly instalment is locked for three years from its own date.
+
+Gains on redemption of an Equity Linked Savings Scheme after the three year lock-in are long term capital gains on equity and are taxed accordingly rather than being exempt. The tax benefit of an ELSS is confined to the deduction on investment; the eventual redemption is a taxable event.
+
+Life insurance premiums qualify under Section 80C for a policy on the life of the taxpayer, the spouse or any child. For policies issued on or after 1 April 2012 the deduction is restricted to premiums up to 10 percent of the sum assured; any premium above that proportion is not deductible.
+
+Repayment of the principal component of a home loan qualifies under Section 80C, while the interest component is deducted separately under Section 24(b). These are two different sections with two different limits, and confusing them is one of the most common filing errors. The lender's annual interest certificate splits the year's payments between principal and interest.
+
+If a residential house on which Section 80C principal repayment has been claimed is transferred within five years from the end of the financial year in which possession was obtained, all deductions previously allowed are withdrawn and treated as income of the taxpayer in the year of transfer.
+
+Stamp duty, registration fees and other expenses incurred for the purpose of transferring a residential house to the taxpayer qualify under Section 80C, but only in the financial year in which those amounts were actually paid. They cannot be spread over later years.
+
+Tuition fees paid to any university, college, school or other educational institution situated in India for the full time education of up to two children qualify under Section 80C. Only the tuition component qualifies. Development fees, donations, capitation fees, transport charges, hostel fees, library fees and private coaching fees do not qualify.
+
+Where a couple has more than two children, each spouse may separately claim tuition fees for up to two children in their own return, allowing a family with four children to cover all of them. The deduction is available only for full time courses and not for part time or distance education.
+
+National Savings Certificates qualify under Section 80C on purchase. The interest accruing each year on an NSC is deemed to be reinvested and therefore itself qualifies under Section 80C in that year, except in the final year when the certificate matures and the interest is paid out rather than reinvested.
+
+A fixed deposit with a scheduled bank qualifies under Section 80C only if it is specifically a tax saving fixed deposit with a five year lock-in period. An ordinary fixed deposit of any tenure does not qualify. The interest earned on a tax saving fixed deposit is fully taxable each year even though the deposit itself gave a deduction.
+
+The Senior Citizens Savings Scheme qualifies under Section 80C and is available to an individual aged 60 or above, or aged 55 to 60 who has retired under a voluntary retirement scheme. It has a five year tenure extendable by three years and a maximum deposit of Rs 30,00,000. The interest is fully taxable.
+
+Sukanya Samriddhi Yojana deposits qualify under Section 80C. The account may be opened by a guardian for a girl child below the age of ten, with a maximum of two accounts per family. Deposits, interest and the maturity amount are all exempt, giving it exempt-exempt-exempt status like the Public Provident Fund.
+
+Contributions to a National Pension System Tier 1 account by the employee qualify under Section 80CCD(1) within the combined Rs 1,50,000 ceiling. Contributions to an NPS Tier 2 account do not qualify for any deduction for an ordinary taxpayer, since Tier 2 is a voluntary savings account without a lock-in.
+
+Section 80CCD(1B) provides a further deduction of up to Rs 50,000 for the taxpayer's own contribution to a National Pension System Tier 1 account, over and above the Rs 1,50,000 combined ceiling. This raises the effective ceiling for a taxpayer using NPS to Rs 2,00,000 and is the single most useful remaining lever for someone who has already exhausted Section 80C.
+
+An amount contributed to the National Pension System can be claimed under either Section 80CCD(1) or Section 80CCD(1B) but never under both for the same rupee. The efficient order is to fill the Rs 50,000 of Section 80CCD(1B) first with NPS money, then use other instruments to fill the Rs 1,50,000 of Section 80CCE.
+
+Section 80CCD(2) allows a deduction for the employer's contribution to the employee's National Pension System Tier 1 account. The ceiling is 10 percent of salary in the old regime and 14 percent of salary in the new regime for FY 2024-25, where salary means basic salary plus dearness allowance. This deduction is outside the Rs 1,50,000 ceiling entirely.
+
+Section 80CCD(2) is the only major investment linked deduction available under the new regime, which makes it disproportionately valuable to a taxpayer who has chosen that regime. Claiming it requires the employer to actually operate a corporate NPS facility and route a contribution through payroll; an employee cannot create the deduction unilaterally.
+
+Section 80D allows a deduction for health insurance premiums for the taxpayer, spouse and dependent children. The limit is Rs 25,000 where none of the persons covered is a senior citizen, and Rs 50,000 where the taxpayer or the spouse is aged 60 years or more at any time during the financial year.
+
+Section 80D allows a second and separate deduction for health insurance premiums paid on behalf of parents. The limit is a further Rs 25,000 where the parents are below 60, or Rs 50,000 where either parent is 60 or above. The parents do not need to be dependent on the taxpayer, which distinguishes this from most other family related deductions.
+
+For Section 80D purposes, family means the taxpayer, the spouse and dependent children. Parents are treated as a separate category with their own limit. Siblings, parents-in-law, grandparents and independent adult children are not covered by Section 80D at all, and premiums paid for them give no deduction.
+
+The maximum aggregate Section 80D deduction in a single financial year is Rs 1,00,000. This arises only where the taxpayer is a senior citizen claiming Rs 50,000 for self and family and also pays premiums for senior citizen parents claiming a further Rs 50,000.
+
+Health insurance premiums must be paid by any mode other than cash to qualify under Section 80D. Payment by cheque, card, net banking or electronic transfer is acceptable. The single exception is the preventive health check-up, for which cash payment is permitted.
+
+Within the applicable Section 80D limit, up to Rs 5,000 per financial year may be claimed for preventive health check-ups for the taxpayer, spouse, dependent children and parents. This amount is carved out of the Rs 25,000 or Rs 50,000 ceiling and is not an additional sum on top of it.
+
+Where a senior citizen has no health insurance policy at all, actual medical expenditure incurred on that senior citizen may be claimed under Section 80D up to Rs 50,000. This route is available only when no insurance premium has been paid for that person during the year.
+
+A single premium health insurance policy covering multiple years is deductible proportionately. The premium is divided by the number of years of cover and one such fraction is claimed in each year, subject to the applicable annual ceiling.
+
+Section 24(b) governs the deduction for interest on a home loan and is not part of Chapter VI-A. For a self-occupied property the ceiling is Rs 2,00,000 per year. For a let-out property the entire interest is deductible, although the house property loss that can be set off against other income in the same year is capped at Rs 2,00,000.
+
+Section 80EE and Section 80EEA provided additional home loan interest deductions of Rs 50,000 and Rs 1,50,000 respectively for first time buyers, but both are closed to new borrowers. Section 80EEA required the loan to be sanctioned on or before 31 March 2022. A taxpayer already claiming under either section may continue until the loan is repaid.
+
+Section 80EEB allows a deduction of up to Rs 1,50,000 for interest on a loan taken to purchase an electric vehicle. The loan must have been sanctioned by a financial institution between 1 April 2019 and 31 March 2023. As with the housing sections, existing borrowers continue to claim until repayment.
+
+Section 80E allows a deduction for the whole of the interest paid on a loan taken for higher education of the taxpayer, spouse, children or a student for whom the taxpayer is the legal guardian. There is no upper monetary limit on the interest. Only interest qualifies and principal repayment gives no deduction.
+
+The Section 80E deduction runs for a maximum of eight consecutive assessment years beginning with the year in which repayment of interest starts, or until the interest is fully repaid, whichever happens first. The loan must be taken from a bank, approved financial institution or approved charitable institution; a loan from a relative does not qualify.
+
+Section 80G allows a deduction for donations to specified funds and charitable institutions. Donations fall into four categories: 100 percent deduction without a qualifying limit, 50 percent deduction without a qualifying limit, 100 percent deduction subject to a qualifying limit, and 50 percent deduction subject to a qualifying limit.
+
+Where a Section 80G donation is subject to a qualifying limit, that limit is 10 percent of adjusted gross total income. Adjusted gross total income means gross total income reduced by all other Chapter VI-A deductions, by long term capital gains and by certain other specified incomes. Donations above the qualifying limit are simply not deductible.
+
+Donations to the Prime Minister's National Relief Fund, the National Defence Fund and the Swachh Bharat Kosh qualify for a 100 percent deduction with no qualifying limit. Donations to a recognised charitable trust typically qualify at 50 percent subject to the 10 percent qualifying limit, so the tax benefit is materially smaller than donors often expect.
+
+Any Section 80G donation exceeding Rs 2,000 must be made by a mode other than cash. A cash donation above Rs 2,000 is entirely disallowed. The taxpayer must retain a stamped receipt showing the donee institution's name, address, PAN and Section 80G registration number, and the donation must appear in the donee's statement filed in Form 10BD.
+
+Section 80TTA gives a resident individual below 60 years of age a deduction of up to Rs 10,000 on interest from savings accounts with banks, cooperative banks and post offices. Interest on fixed deposits and recurring deposits does not qualify, and the deduction is not available in the new regime.
+
+Section 80TTB gives a resident senior citizen a deduction of up to Rs 50,000 on interest from deposits with banks, cooperative banks and post offices, covering fixed and recurring deposit interest as well as savings interest. A senior citizen claims Section 80TTB instead of Section 80TTA, never both.
+
+Section 80U gives a resident individual certified as disabled a flat deduction of Rs 75,000, rising to Rs 1,25,000 for severe disability of 80 percent or more. Section 80DD gives the same amounts to a taxpayer maintaining a dependent with a disability. Both are flat statutory figures that do not depend on the amount actually spent.
+
+Section 80DDB allows a deduction for expenditure actually incurred on treatment of specified diseases for the taxpayer or a dependent, limited to Rs 40,000, or Rs 1,00,000 where the patient is a senior citizen. Any amount received from an insurer or reimbursed by an employer must be deducted from the claim, and a prescription from a specialist is required.
+
+To claim any deduction the payment or investment must be made during the financial year itself, that is on or before 31 March. A contribution made in April cannot be claimed against the financial year that ended in March, which is why last minute investment decisions must be completed before the year closes.
+
+When advising a taxpayer on unused deduction capacity, the correct method is to read what has already been claimed from Form 16 and the salary slip, subtract that from the statutory ceiling for each section, and present only the genuine remaining gap. Recommending a full Rs 1,50,000 of Section 80C investment to someone whose EPF already covers Rs 90,000 of it is misleading advice.

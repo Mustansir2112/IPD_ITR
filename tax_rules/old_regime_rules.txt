@@ -1,0 +1,91 @@
+OLD TAX REGIME RULES - FINANCIAL YEAR 2024-25 / ASSESSMENT YEAR 2025-26
+
+The old tax regime is the traditional Indian income tax system that allows a taxpayer to claim a wide range of exemptions and deductions in exchange for higher slab rates. From FY 2023-24 onwards the new regime under Section 115BAC is the default, so a taxpayer who wants the old regime must actively opt into it when filing the return. A salaried taxpayer with no business income may switch between the old and new regime every single financial year.
+
+Old regime slab rates for an individual below 60 years of age in FY 2024-25 are: nil tax on total income up to Rs 2,50,000; 5 percent on the portion from Rs 2,50,001 to Rs 5,00,000; 20 percent on the portion from Rs 5,00,001 to Rs 10,00,000; and 30 percent on any income above Rs 10,00,000. These rates apply to each slice of income separately, not to the whole income at one rate.
+
+For a resident senior citizen aged 60 years or more but less than 80 years, the old regime basic exemption limit is Rs 3,00,000 instead of Rs 2,50,000. Income from Rs 3,00,001 to Rs 5,00,000 is taxed at 5 percent, from Rs 5,00,001 to Rs 10,00,000 at 20 percent, and above Rs 10,00,000 at 30 percent.
+
+For a resident super senior citizen aged 80 years or more, the old regime basic exemption limit is Rs 5,00,000. There is no 5 percent slab for this taxpayer. Income from Rs 5,00,001 to Rs 10,00,000 is taxed at 20 percent and income above Rs 10,00,000 at 30 percent.
+
+The standard deduction under Section 16(ia) in the old regime for FY 2024-25 is Rs 50,000. The Finance (No. 2) Act 2024 raised the standard deduction to Rs 75,000 only for taxpayers who opt for the new regime under Section 115BAC. The old regime standard deduction was not changed and remains Rs 50,000. Applying Rs 75,000 to an old regime computation understates the tax payable.
+
+The standard deduction is available only against income chargeable under the head Salaries, which includes pension received from a former employer. It is a flat amount that requires no proof, no bills and no investment. It is not available against business income, professional income, capital gains, house property income or income from other sources.
+
+Professional tax paid to a state government is deductible in full under Section 16(iii) in the old regime. The deduction is for the amount actually paid during the financial year. Most Indian states cap professional tax at Rs 2,500 per year by statute. Professional tax is not deductible at all under the new regime.
+
+House Rent Allowance exemption under Section 10(13A) is available only in the old regime. The exempt amount is the least of three figures: the actual HRA received during the year; the rent actually paid during the year minus 10 percent of salary; and 50 percent of salary if the rented accommodation is in a metro city or 40 percent of salary if it is anywhere else.
+
+For the purposes of the HRA calculation, salary means basic salary plus dearness allowance that forms part of retirement benefits plus any commission calculated as a fixed percentage of turnover. It does not include other allowances, bonus, or perquisites. Where basic salary changes during the year, the HRA exemption should be computed month by month and summed.
+
+Only four cities count as metro for the HRA exemption under Section 10(13A): Delhi, Mumbai, Kolkata and Chennai. Every other city in India, including Bengaluru, Hyderabad, Pune, Ahmedabad, Gurugram and Noida, is treated as non-metro and attracts the 40 percent limit rather than the 50 percent limit. This is a common source of error because several of those cities are large metropolitan areas in ordinary usage.
+
+Worked HRA example for a metro city: basic salary Rs 4,00,000 per year, HRA received Rs 1,20,000 per year, rent paid Rs 2,40,000 per year in Mumbai. The three figures are actual HRA of Rs 1,20,000; rent minus 10 percent of salary which is Rs 2,40,000 minus Rs 40,000 equals Rs 2,00,000; and 50 percent of salary which is Rs 2,00,000. The least of these is Rs 1,20,000, so the entire HRA received is exempt.
+
+Worked HRA example for a non-metro city: basic salary Rs 4,00,000 per year, HRA received Rs 80,000 per year, rent paid Rs 1,80,000 per year in Pune. The three figures are actual HRA of Rs 80,000; rent minus 10 percent of salary which is Rs 1,80,000 minus Rs 40,000 equals Rs 1,40,000; and 40 percent of salary which is Rs 1,60,000. The least is Rs 80,000, so the entire HRA received is exempt.
+
+If a taxpayer pays no rent at all, the HRA exemption is nil and the whole House Rent Allowance received is taxable, regardless of how much HRA the employer paid. Similarly, if the employer paid no HRA, there is no exemption to claim under Section 10(13A) even if the taxpayer pays substantial rent, though Section 80GG may be available instead.
+
+Where annual rent paid exceeds Rs 1,00,000, the taxpayer must report the landlord's PAN to the employer to claim the HRA exemption. If the landlord does not have a PAN, a declaration from the landlord is required. Failure to furnish the PAN can cause the employer to deny the exemption while computing TDS.
+
+Section 80C allows a deduction of up to Rs 1,50,000 per financial year for specified investments and payments. This limit is a combined ceiling under Section 80CCE that covers Section 80C, Section 80CCC for pension fund premiums, and Section 80CCD(1) for the employee's own NPS contribution. A taxpayer cannot claim Rs 1,50,000 under each of these separately.
+
+Investments and payments that qualify under Section 80C include Employees Provident Fund contributions deducted from salary, Public Provident Fund deposits, Equity Linked Savings Schemes, National Savings Certificates, life insurance premiums, five year tax saving fixed deposits with a scheduled bank, Senior Citizens Savings Scheme deposits, Sukanya Samriddhi Yojana deposits, National Pension System Tier 1 contributions, and five year post office time deposits.
+
+Repayment of the principal component of a home loan qualifies for deduction under Section 80C within the overall Rs 1,50,000 ceiling. Stamp duty and registration charges paid on the purchase of a residential house also qualify under Section 80C, but only in the financial year in which those charges were actually paid.
+
+Tuition fees paid to any school, college or university in India for the full time education of up to two children qualify under Section 80C. The deduction covers tuition fees only. Donations to the institution, development fees, capitation fees, transport charges, hostel charges and private coaching class fees do not qualify.
+
+Section 80CCD(1B) allows an additional deduction of up to Rs 50,000 for contributions to a National Pension System Tier 1 account. This deduction is over and above the Rs 1,50,000 combined ceiling of Section 80CCE. A taxpayer who has already exhausted the Rs 1,50,000 limit through EPF, PPF and insurance can still claim a further Rs 50,000 by contributing to NPS, making the effective ceiling Rs 2,00,000.
+
+Section 80CCD(2) allows a deduction for the employer's contribution to the employee's NPS Tier 1 account. In the old regime the deduction is capped at 10 percent of salary, meaning basic plus dearness allowance. This deduction is separate from Section 80C and separate from Section 80CCD(1B), and it is one of the very few Chapter VI-A deductions that survives in the new regime as well.
+
+Section 80D allows a deduction for health insurance premiums paid. For a policy covering the taxpayer, spouse and dependent children where none of them is a senior citizen, the maximum deduction is Rs 25,000 per year. If the taxpayer or spouse is aged 60 years or more, that limit rises to Rs 50,000.
+
+Section 80D allows a further separate deduction for health insurance premiums paid for parents. Where the parents are below 60 years of age the additional limit is Rs 25,000, and where either parent is 60 years or older the additional limit is Rs 50,000. The parents need not be financially dependent on the taxpayer for this deduction to be available.
+
+The maximum possible deduction under Section 80D in a single year is Rs 1,00,000, which arises when the taxpayer is a senior citizen claiming Rs 50,000 for self and family and is also paying premiums for senior citizen parents claiming a further Rs 50,000. Health insurance premiums must be paid by any mode other than cash to qualify, though cash payment is accepted for preventive health check-ups.
+
+Within the Section 80D limits, an amount of up to Rs 5,000 per year may be claimed for preventive health check-ups for the taxpayer, spouse, children and parents. This Rs 5,000 is not an additional amount on top of the Rs 25,000 or Rs 50,000 ceiling; it is carved out of that same ceiling.
+
+Section 24(b) allows a deduction for interest paid on a housing loan. For a self-occupied property the deduction is capped at Rs 2,00,000 per financial year. To claim the full Rs 2,00,000 the loan must have been taken for purchase or construction, and the construction must be completed within five years from the end of the financial year in which the loan was taken; otherwise the cap falls to Rs 30,000.
+
+For a let-out or deemed let-out property, the entire interest paid under Section 24(b) is deductible without any monetary ceiling. However, the resulting loss under the head Income from House Property that can be set off against other heads of income in the same year is restricted to Rs 2,00,000. Any unabsorbed loss beyond that may be carried forward for eight assessment years and set off only against house property income.
+
+Interest paid during the period before construction of the property is completed, known as pre-construction interest, is not allowed in the year it is paid. It is aggregated and allowed as a deduction in five equal annual instalments beginning from the financial year in which the construction is completed, subject to the same overall Section 24(b) ceilings.
+
+A standard deduction of 30 percent of the net annual value is allowed under Section 24(a) for a let-out house property. This 30 percent is a flat statutory allowance for repairs and maintenance and is granted regardless of what the taxpayer actually spent. It is computed after deducting municipal taxes actually paid during the year from the gross annual value.
+
+The rebate under Section 87A in the old regime is available to a resident individual whose total taxable income after all deductions does not exceed Rs 5,00,000. The rebate equals the amount of tax payable or Rs 12,500, whichever is lower. The practical effect is that a taxpayer with taxable income of exactly Rs 5,00,000 or less pays no income tax at all in the old regime.
+
+The Section 87A rebate operates on a cliff, not a taper, in the old regime. A taxpayer with taxable income of Rs 5,00,000 pays zero tax, while a taxpayer with taxable income of Rs 5,10,000 pays tax on the full amount above the basic exemption with no rebate whatsoever. Reducing taxable income to just below Rs 5,00,000 through an additional deduction is therefore extremely valuable near this threshold.
+
+Health and education cess of 4 percent is levied on the amount of income tax after deducting the Section 87A rebate and after adding any applicable surcharge. The cess applies to every taxpayer regardless of income level and cannot be reduced by any deduction or exemption.
+
+Surcharge applies in the old regime on top of income tax where total income is high. The rates are 10 percent where total income exceeds Rs 50,00,000 but not Rs 1,00,00,000; 15 percent above Rs 1,00,00,000 up to Rs 2,00,00,000; 25 percent above Rs 2,00,00,000 up to Rs 5,00,00,000; and 37 percent above Rs 5,00,00,000. Marginal relief is available so that the additional tax plus surcharge never exceeds the additional income above the threshold.
+
+Leave Travel Allowance exemption under Section 10(5) is available only in the old regime and only for travel actually undertaken within India. The exemption covers the cost of travel fare alone. Expenditure on hotels, food, local sightseeing and shopping during the trip is never exempt even if the employer reimburses it.
+
+The Leave Travel Allowance exemption may be claimed for two journeys within a block of four calendar years. The relevant block for current filings is the 2022 to 2025 block. If a taxpayer does not use both journeys within a block, one unused journey may be carried over and used in the first calendar year of the immediately following block.
+
+Section 80G allows a deduction for donations made to specified funds and charitable institutions. Some donations qualify for a 100 percent deduction and others for 50 percent, and some are further restricted to a qualifying limit of 10 percent of adjusted gross total income. Donations to the Prime Minister's National Relief Fund qualify at 100 percent without any qualifying limit.
+
+Any donation under Section 80G exceeding Rs 2,000 must be made by a mode other than cash to be deductible. Cash donations above Rs 2,000 are entirely disallowed. The taxpayer must also hold a valid stamped receipt from the donee institution showing its name, address, PAN and registration number.
+
+Section 80TTA allows a resident individual below 60 years of age a deduction of up to Rs 10,000 on interest earned from savings accounts held with banks, cooperative banks and post offices. Interest earned on fixed deposits and recurring deposits does not qualify under Section 80TTA.
+
+Section 80TTB allows a resident senior citizen aged 60 years or more a deduction of up to Rs 50,000 on interest income from deposits held with banks, cooperative banks and post offices. Unlike Section 80TTA, this covers fixed deposit and recurring deposit interest as well as savings account interest. A senior citizen claims Section 80TTB and cannot also claim Section 80TTA.
+
+Section 80E allows a deduction for the entire interest paid on a loan taken for the higher education of the taxpayer, spouse, children or a student for whom the taxpayer is legal guardian. There is no monetary ceiling on the amount of interest. The deduction is available for a maximum of eight consecutive assessment years starting from the year in which repayment begins, or until the interest is fully repaid, whichever is earlier. Only interest qualifies, never principal.
+
+Section 80GG provides relief for rent paid by a taxpayer who receives no House Rent Allowance from an employer at any time during the year. The deduction is the least of Rs 5,000 per month, 25 percent of total income, and rent paid minus 10 percent of total income. It is not available if the taxpayer, spouse or minor child owns residential accommodation at the place where the taxpayer works or resides.
+
+Section 80U allows a flat deduction to a resident individual certified as having a disability. The deduction is Rs 75,000 for a disability of 40 percent or more and Rs 1,25,000 for a severe disability of 80 percent or more. The amount is a fixed statutory figure and does not depend on actual expenditure incurred.
+
+Section 80DD allows a deduction to a resident individual who incurs expenditure on the medical treatment, training or rehabilitation of a dependent with a disability, or who deposits into an approved scheme for the dependent's maintenance. The deduction is Rs 75,000 for a disability of 40 percent or more and Rs 1,25,000 for severe disability of 80 percent or more, irrespective of the actual amount spent.
+
+Section 80DDB allows a deduction for expenditure actually incurred on the medical treatment of specified diseases for the taxpayer or a dependent. The limit is Rs 40,000, rising to Rs 1,00,000 where the patient is a senior citizen. Any amount reimbursed by an insurer or by the employer must be subtracted from the claim, and a prescription from a specialist doctor is required.
+
+Choosing the old regime is generally advantageous when a salaried taxpayer has substantial verified deductions, typically where the total of HRA exemption, Section 80C, Section 80D and home loan interest exceeds roughly Rs 3,50,000 to Rs 4,00,000 per year. The exact break-even point depends on the taxpayer's gross income level and must be computed for both regimes rather than estimated.
+
+A taxpayer with no business income may choose between the old and new regime afresh every financial year and may switch freely in either direction. A taxpayer who has income from business or profession may opt out of the new regime only once, and having returned to the new regime cannot opt for the old regime again unless the business income ceases.

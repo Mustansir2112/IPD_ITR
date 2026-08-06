@@ -1,0 +1,19 @@
+{
+  "business_name": "string - name of the business or proprietorship",
+  "business_type": "string - nature of business or profession",
+  "gross_receipts": "number - total turnover or gross receipts for the year",
+  "digital_receipts": "number - receipts through banking or digital channels",
+  "cash_receipts": "number - receipts received in cash",
+  "other_income": "number - income other than business receipts",
+  "opening_stock": "number",
+  "purchases": "number - total purchases during the year",
+  "closing_stock": "number",
+  "gross_profit": "number - gross profit before indirect expenses",
+  "salaries_and_wages": "number - staff cost",
+  "rent_paid": "number - business premises rent",
+  "depreciation": "number - depreciation charged for the year",
+  "interest_paid": "number - interest on business borrowings",
+  "other_expenses": "number - all remaining business expenses",
+  "total_expenses": "number - total of all business expenses",
+  "net_profit": "number - net profit before tax for the year"
+}

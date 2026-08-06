@@ -1,0 +1,14 @@
+{
+  "equity_stcg": "number - short term capital gain on listed equity or equity mutual funds (Section 111A)",
+  "equity_ltcg": "number - long term capital gain on listed equity or equity mutual funds (Section 112A)",
+  "debt_stcg": "number - short term capital gain on debt mutual funds or bonds",
+  "debt_ltcg": "number - long term capital gain on debt mutual funds or bonds",
+  "property_stcg": "number - short term capital gain on sale of immovable property",
+  "property_ltcg": "number - long term capital gain on sale of immovable property",
+  "property_sale_value": "number - total consideration received on property sale",
+  "property_cost_of_acquisition": "number - original purchase cost of the property",
+  "property_improvement_cost": "number - cost of improvement claimed",
+  "total_short_term_gains": "number - sum of all short term capital gains",
+  "total_long_term_gains": "number - sum of all long term capital gains",
+  "stt_paid": "number - securities transaction tax paid"
+}

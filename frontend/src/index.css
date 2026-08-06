@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    @apply bg-ink-50 text-ink-900 font-sans;
+  }
+
+  /* Tax figures line up column-wise only if the digits are the same width,
+     which matters on every amount table in this app. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}

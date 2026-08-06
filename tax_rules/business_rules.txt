@@ -1,0 +1,77 @@
+BUSINESS AND PROFESSIONAL INCOME RULES - FINANCIAL YEAR 2024-25 / ASSESSMENT YEAR 2025-26
+
+Presumptive taxation allows small businesses and professionals to declare income as a fixed percentage of turnover instead of maintaining detailed books of account and computing actual profit. The two main provisions are Section 44AD for businesses and Section 44ADA for specified professions. Both are optional schemes that a taxpayer elects into.
+
+Section 44AD applies to a resident individual, resident Hindu Undivided Family or resident partnership firm other than a limited liability partnership carrying on any business except the business of plying, hiring or leasing goods carriages. It does not apply to companies or to limited liability partnerships under any circumstances.
+
+The turnover ceiling for Section 44AD is Rs 2,00,00,000 in the general case. This ceiling is raised to Rs 3,00,00,000 where cash receipts during the year do not exceed 5 percent of total turnover. Since almost all receipts must be digital to qualify for the higher ceiling, a business receiving significant cash is limited to the Rs 2,00,00,000 threshold.
+
+Under Section 44AD, presumptive income is 8 percent of turnover received in cash and 6 percent of turnover received through banking channels or other prescribed electronic modes. The 6 percent rate is intended to reward digital receipts and applies to amounts received by account payee cheque, account payee bank draft, electronic clearing system or any other prescribed electronic mode.
+
+The correct way to compute Section 44AD income for a mixed business is to apply 6 percent to the digital portion of receipts and 8 percent to the cash portion, then add the two figures. Applying a single blended rate to total turnover gives the wrong answer whenever the business has both cash and digital receipts.
+
+A taxpayer may voluntarily declare income higher than the 6 percent or 8 percent presumptive rate under Section 44AD. Declaring a higher figure is permitted and is sometimes advisable where the actual profit is substantially higher, because declaring artificially low income invites scrutiny.
+
+Certain businesses cannot use Section 44AD regardless of turnover. These include any person carrying on a profession specified under Section 44AA(1), any person earning income in the nature of commission or brokerage, and any person carrying on an agency business. Insurance agents and commission agents are therefore outside Section 44AD.
+
+A business engaged in plying, hiring or leasing goods carriages is excluded from Section 44AD because it is covered by Section 44AE instead. Section 44AE computes presumptive income per vehicle per month based on the gross vehicle weight, and applies where the taxpayer owns not more than ten goods carriages at any time during the year.
+
+Section 44AD carries a five year lock-in rule. If a taxpayer opts into Section 44AD and then in any of the following five assessment years declares income lower than the presumptive rate, the taxpayer is barred from claiming the benefit of Section 44AD for the five assessment years following the year of that lower declaration.
+
+A taxpayer who falls foul of the Section 44AD five year lock-in rule and whose total income exceeds the basic exemption limit must maintain regular books of account under Section 44AA and get them audited under Section 44AB. This consequence makes opting into and out of Section 44AD casually an expensive mistake.
+
+Section 44ADA applies to a resident individual or resident partnership firm other than a limited liability partnership carrying on a profession specified under Section 44AA(1). It computes presumptive professional income at 50 percent of gross receipts.
+
+The gross receipts ceiling for Section 44ADA is Rs 50,00,000 in the general case. This ceiling is raised to Rs 75,00,000 where cash receipts during the year do not exceed 5 percent of total gross receipts. The higher limit was introduced to encourage professionals to receive fees through banking channels.
+
+The professions specified under Section 44AA(1) and therefore eligible for Section 44ADA are legal, medical, engineering, architectural, accountancy, technical consultancy and interior decoration, together with authorised representatives, film artists, company secretaries and information technology professionals as notified. A profession not on this list cannot use Section 44ADA.
+
+Under Section 44ADA the presumptive rate is a flat 50 percent of gross receipts regardless of whether those receipts were in cash or through banking channels. There is no split rate as there is under Section 44AD. A professional with gross receipts of Rs 40,00,000 declares presumptive income of Rs 20,00,000.
+
+Where a taxpayer declares income under Section 44AD or Section 44ADA, all deductions for business expenses under Sections 30 to 38 are deemed to have already been allowed. The taxpayer cannot separately claim rent, salaries, travel, telephone, professional fees or any other business expense against the presumptive income.
+
+Depreciation is also deemed to have been fully allowed where income is declared under Section 44AD or Section 44ADA. The written down value of the taxpayer's assets is nonetheless computed as if depreciation had actually been claimed each year, which matters when the assets are eventually sold or when the taxpayer exits the presumptive scheme.
+
+Chapter VI-A deductions such as Section 80C, Section 80D and Section 80CCD remain available to a taxpayer declaring presumptive income, provided the taxpayer is under the old regime. Presumptive taxation replaces the computation of business profit; it does not remove personal deductions.
+
+A taxpayer opting for Section 44AD or Section 44ADA is exempt from maintaining books of account under Section 44AA in respect of that business or profession, and is exempt from the tax audit requirement under Section 44AB, provided income is declared at or above the presumptive rate and turnover is within the applicable ceiling.
+
+A taxpayer declaring presumptive income under Section 44AD or Section 44ADA is required to pay the entire advance tax liability in a single instalment on or before 15 March of the financial year. The usual four instalment schedule of 15 June, 15 September, 15 December and 15 March does not apply to such a taxpayer.
+
+Tax audit under Section 44AB is required where business turnover exceeds Rs 1,00,00,000, or where professional gross receipts exceed Rs 50,00,000. The business turnover threshold is raised to Rs 10,00,00,000 where both cash receipts and cash payments during the year do not exceed 5 percent of the respective totals.
+
+ITR-4, also called Sugam, is the return form for a resident individual, Hindu Undivided Family or firm other than a limited liability partnership having total income up to Rs 50,00,000 with income computed on a presumptive basis under Section 44AD, Section 44ADA or Section 44AE. It is a simplified form that does not require a full balance sheet or profit and loss account.
+
+ITR-4 cannot be used if total income exceeds Rs 50,00,000, if the taxpayer has income from more than one house property, if the taxpayer has capital gains, if the taxpayer is a director in a company, if the taxpayer holds unlisted equity shares, or if the taxpayer has any foreign asset or foreign income. In those cases ITR-3 is required.
+
+ITR-3 is the return form for an individual or Hindu Undivided Family having income from a proprietary business or profession where income is not declared on a presumptive basis, or where the taxpayer is otherwise ineligible for ITR-4. ITR-3 requires a full profit and loss account and balance sheet to be reported.
+
+A taxpayer who does not opt for presumptive taxation must maintain books of account under Section 44AA where income from business or profession exceeds Rs 2,50,000 or turnover exceeds Rs 25,00,000 in any of the three immediately preceding years. For a specified profession the thresholds are gross receipts exceeding Rs 1,50,000 in all three preceding years.
+
+Books of account required under Section 44AA for a specified profession include a cash book, a journal where the mercantile system is followed, a ledger, carbon copies of bills exceeding Rs 25, and original bills and receipts for expenditure. These books must be kept for six years from the end of the relevant assessment year.
+
+Depreciation under Section 32 is allowed on the written down value of a block of assets rather than on individual assets. A block is a group of assets of the same class attracting the same rate of depreciation. Additions to the block during the year increase the written down value and sale proceeds reduce it.
+
+Where an asset is acquired during the year and put to use for less than 180 days in that year, depreciation for that year is restricted to 50 percent of the normal rate. This half year rule applies in the year of acquisition only, and the full rate applies from the following year onward.
+
+Common depreciation rates under the Income Tax Rules include 15 percent for plant and machinery, 10 percent for furniture and fittings, 40 percent for computers including computer software, 40 percent for books owned by professionals, and 10 percent for buildings used for residential purposes other than hotels and boarding houses.
+
+Additional depreciation of 20 percent of actual cost is available under Section 32(1)(iia) on new plant and machinery acquired and installed by a taxpayer engaged in manufacturing or production. It is not available on office appliances, road transport vehicles, or plant installed in office premises or residential accommodation.
+
+Business losses other than speculation losses may be set off against income under any head except salary in the same year. Any unabsorbed business loss may be carried forward for eight assessment years and set off only against business income in those later years. Carrying forward a loss requires the return to be filed by the due date under Section 139(1).
+
+Unabsorbed depreciation is treated more generously than business loss. It may be carried forward indefinitely with no eight year limit, and it may be set off against income under any head other than salary. This distinction matters when a business has both a trading loss and unabsorbed depreciation.
+
+Under Section 40A(3), any payment of business expenditure exceeding Rs 10,000 made to a single person in a single day otherwise than by account payee cheque, account payee bank draft or prescribed electronic mode is entirely disallowed as a deduction. For payments made for plying, hiring or leasing goods carriages the threshold is Rs 35,000.
+
+Under Section 40(a)(ia), 30 percent of any expenditure payable to a resident is disallowed where tax was deductible at source on that expenditure and was not deducted, or was deducted but not paid to the government by the due date for filing the return. The disallowed amount is allowed in the later year in which the tax is eventually paid.
+
+A proprietor cannot claim salary paid to himself as a business expense, because a proprietorship is not a separate legal person from the proprietor. Interest on the proprietor's own capital is likewise not deductible. Salary and interest paid to a working partner of a partnership firm are deductible within the limits set by Section 40(b).
+
+Where a business is carried on from residential premises, a reasonable proportion of rent, electricity, internet and similar costs attributable to business use may be claimed as a business expense, provided the taxpayer is not declaring presumptive income and can substantiate the basis of apportionment.
+
+Goods and Services Tax collected from customers is not business income and GST paid on purchases is not a business expense, because GST is collected on behalf of the government and passes through the business. Turnover for Section 44AD and Section 44AB purposes is generally computed exclusive of GST where the taxpayer accounts for GST separately.
+
+A taxpayer with business or professional income who wishes to be taxed under the old regime must file Form 10-IEA electronically on or before the due date for filing the return. Unlike a purely salaried taxpayer, such a person cannot simply choose the regime while filing, and a missed Form 10-IEA means default taxation under the new regime.
+
+Presumptive taxation is usually advantageous where actual profit margins exceed the presumptive rate, because the taxpayer is taxed on the lower deemed figure and avoids audit and bookkeeping costs. It is disadvantageous where actual margins are below the presumptive rate or where the business made a loss, since the scheme would tax income that was never earned.
