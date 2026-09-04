@@ -24,6 +24,10 @@ def verify_identity(state: ITRState) -> dict:
     form16_partb = state.get("form16_partb") or {}
     form26as = state.get("form26as") or {}
 
+    # A business taxpayer's PAN comes from the P&L, but this node runs before
+    # nb02 parses it, so pl_statement is always empty here. nb02 adopts that PAN
+    # itself once it has one. Listing it here would be dead code that reads as
+    # working cover.
     candidates = {
         "form16_parta": form16_parta.get("employee_pan"),
         "form26as": form26as.get("pan"),

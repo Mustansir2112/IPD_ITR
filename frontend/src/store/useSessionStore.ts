@@ -28,6 +28,10 @@ interface SessionState {
   results: ResultsResponse | null;
 
   setSessionId: (id: string) => void;
+  /** Adopts a session id that came from the URL rather than from an upload.
+   *  Keeps existing state when the id matches, so a re-render does not wipe
+   *  the chat history; resets when it is a different session. */
+  adoptSessionId: (id: string) => void;
   updateFromSSE: (event: SessionEvent) => void;
   recordAnswer: (question: string, answer: string) => void;
   markAnswered: (interruptId: string | null) => void;
@@ -53,6 +57,9 @@ export const useSessionStore = create<SessionState>((set) => ({
   ...initialState,
 
   setSessionId: (id) => set({ ...initialState, sessionId: id }),
+
+  adoptSessionId: (id) =>
+    set((state) => (state.sessionId === id ? {} : { ...initialState, sessionId: id })),
 
   updateFromSSE: (event) =>
     set((state) => {

@@ -7,17 +7,29 @@ no punctuation, no sentence -- just the label:
 
 form16_parta          TDS certificate Part A. Has employer TAN, quarterly TDS
                       deposit table, challan numbers, deductor/deductee details.
-form16_partb          TDS certificate Part B. Has salary breakup, gross salary,
-                      allowances, Chapter VI-A deductions, taxable income.
+form16_partb          TDS certificate Part B, issued by an employer under
+                      section 203. Says "FORM NO. 16" or "PART B" and has a
+                      numbered salary breakup: gross salary under section
+                      17(1), allowances exempt under section 10, deductions
+                      under section 16, Chapter VI-A deductions, tax payable.
+                      A letter that merely states a salary amount is NOT a
+                      Form 16 -- use salary_slip for that.
 form26as              Annual tax statement from the income tax department. Has
                       Part A/B/C sections, tax credits across deductors.
 bank_statement        Bank account statement. Has transaction rows with dates,
                       debits, credits, running balance.
-salary_slip           Monthly payslip. Has one month of earnings and deductions.
-pl_statement          Profit and loss account or income statement for a business.
-                      Has revenue, expenses, net profit.
+salary_slip           Monthly payslip, salary certificate or income proof
+                      letter from an employer. States a MONTHLY gross and net
+                      pay figure, or one month of earnings and deductions.
+                      Has no section 17(1) breakup and no Chapter VI-A table.
+pl_statement          Profit and loss account, income statement, or any
+                      turnover / revenue report for a business. Has revenue or
+                      turnover figures and usually expenses or net profit --
+                      including a month-by-month table of revenue and expenses.
 balance_sheet         Statement of assets, liabilities and capital as at a date.
-tax_audit_report      Form 3CA/3CB/3CD tax audit report.
+tax_audit_report      Any auditor's report on a business: Form 3CA/3CB/3CD tax
+                      audit report, or an independent auditor's report naming
+                      an audit firm, its registration number and an opinion.
 capital_gains_statement   Broker or AMC capital gains report. Has buy/sell dates,
                       purchase and sale values, short/long term gain columns.
 unknown               Anything that does not clearly match the types above.

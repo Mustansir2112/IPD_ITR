@@ -16,25 +16,36 @@ export function AuditLog({ entries }: { entries: string[] }) {
 
   if (entries.length === 0) {
     return (
-      <p className="py-6 text-center text-xs text-ink-500">
-        Waiting for the first documents to be read.
-      </p>
+      <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
+        <p className="text-sm text-ink-700">Reading your documents</p>
+        <p className="max-w-xs text-xs leading-relaxed text-ink-500">
+          This runs on your machine, so the first document can take a moment
+          while the reader starts up.
+        </p>
+      </div>
     );
   }
 
   return (
     <div className="max-h-80 overflow-y-auto pr-1">
-      <ul className="space-y-1.5">
+      {/* Entries append while the user watches, so the region is polite-live:
+          announced when it changes, without interrupting what is being read. */}
+      <ol className="space-y-1.5" aria-live="polite" aria-relevant="additions">
         {entries.map((entry, index) => (
           <li
             key={`${index}-${entry.slice(0, 32)}`}
             className="flex gap-2 text-xs leading-relaxed text-ink-700"
           >
-            <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-ink-300" />
-            <span>{humanise(entry)}</span>
+            <span
+              className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-ink-300"
+              aria-hidden="true"
+            />
+            {/* break-words stops a long employer name or a crore-scale figure
+                from pushing the panel sideways. */}
+            <span className="min-w-0 break-words">{humanise(entry)}</span>
           </li>
         ))}
-      </ul>
+      </ol>
       <div ref={endRef} />
     </div>
   );

@@ -1,6 +1,6 @@
+import { AlertCircle } from "lucide-react";
 import { useEffect, useState } from "react";
-import toast from "react-hot-toast";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 
 import { getResults } from "../api/client";
 import { Footer } from "../components/layout/Footer";
@@ -18,22 +18,46 @@ import { useSessionStore } from "../store/useSessionStore";
 
 export function ResultsPage() {
   const navigate = useNavigate();
-  const sessionId = useSessionStore((s) => s.sessionId);
+  const { sessionId } = useParams<{ sessionId: string }>();
+  const adoptSessionId = useSessionStore((s) => s.adoptSessionId);
   const results = useSessionStore((s) => s.results);
   const updateFromResults = useSessionStore((s) => s.updateFromResults);
   const [loading, setLoading] = useState(!results);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (sessionId) adoptSessionId(sessionId);
+  }, [sessionId, adoptSessionId]);
 
   useEffect(() => {
     if (!sessionId) {
-      navigate("/");
+      navigate("/", { replace: true });
       return;
     }
     let cancelled = false;
+    setLoadError(null);
     getResults(sessionId)
       .then((data) => {
-        if (!cancelled) updateFromResults(data);
+        if (cancelled) return;
+        updateFromResults(data);
+        if (!data.final_outputs_ready) {
+          // Reached here before the graph finished -- most often a bookmarked
+          // link opened mid-run. Send them back to watch it complete.
+          navigate(`/processing/${sessionId}`, { replace: true });
+        }
       })
-      .catch(() => toast.error("Could not load your results."))
+      .catch((error) => {
+        if (cancelled) return;
+        const status =
+          typeof error === "object" && error !== null && "response" in error
+            ? (error as { response?: { status?: number } }).response?.status
+            : undefined;
+        setLoadError(
+          status === 404
+            ? "This session no longer exists. Sessions are kept in memory and are lost when the server restarts."
+            : "Could not load your results. Check that the backend is running.",
+        );
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
@@ -41,6 +65,30 @@ export function ResultsPage() {
       cancelled = true;
     };
   }, [sessionId, navigate, updateFromResults]);
+
+  if (loadError) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        <Navbar />
+        <main className="mx-auto flex w-full max-w-xl flex-1 items-center px-6">
+          <div className="w-full rounded-lg border border-payable-border bg-payable-bg p-6 text-center">
+            <p className="text-sm font-semibold text-payable-text">
+              Your results could not be loaded
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-payable-text/90">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => navigate("/")}
+              className="mt-4 rounded-lg bg-ink-700 px-4 py-2 text-sm font-semibold text-white hover:bg-ink-900"
+            >
+              Start a new filing
+            </button>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   if (loading || !results) {
     return (
@@ -59,14 +107,48 @@ export function ResultsPage() {
   const position = positionOf(breakdown?.net_payable_or_refund);
   const headlineAmount = Math.abs(breakdown?.net_payable_or_refund ?? 0);
 
+  // An error-severity flag means the return cannot be filed as it stands --
+  // most often because the uploaded document was not a tax document at all and
+  // no PAN or income could be read. Saying "your return is ready" above a
+  // confident-looking set of zeroes would be actively misleading, so the page
+  // leads with the problem instead.
+  const blocking = results.validation_flags.filter((f) => f.severity === "error");
+  const isBlocked = blocking.length > 0;
+
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar pan={results.user_pan} />
-      <main className="mx-auto w-full max-w-5xl flex-1 space-y-5 px-6 py-8">
+      <main className="mx-auto w-full max-w-5xl flex-1 space-y-5 px-4 py-6 sm:px-6 sm:py-8">
+        {isBlocked && (
+          <div className="flex gap-3 rounded-lg border border-payable-border bg-payable-bg px-4 py-3">
+            <AlertCircle
+              className="mt-0.5 h-5 w-5 shrink-0 text-payable-text"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="text-sm font-semibold text-payable-text">
+                This return is not ready to file
+              </p>
+              <ul className="mt-1.5 space-y-1">
+                {blocking.map((flag, index) => (
+                  <li key={index} className="text-xs leading-relaxed text-payable-text">
+                    {flag.issue}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-payable-text/90">
+                This usually means the documents uploaded were not the ones
+                expected. Check that you uploaded your Form 16, Form 26AS or a
+                profit and loss statement, and start again.
+              </p>
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-xl font-semibold tracking-tight text-ink-900">
-              Your return is ready
+              {isBlocked ? "We could not complete your return" : "Your return is ready"}
             </h1>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {results.itr_form_type && <Badge tone="info">{results.itr_form_type}</Badge>}

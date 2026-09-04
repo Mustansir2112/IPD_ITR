@@ -49,3 +49,30 @@ export function titleCase(value: string | null | undefined): string {
   if (!value) return "";
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
+
+/** The backend's phase keys are internal identifiers. Showing "computation_done"
+ *  to a taxpayer reads as a leaked implementation detail, so each one gets a
+ *  sentence a person would actually write. */
+const PHASE_LABELS: Record<string, string> = {
+  initialized: "Getting started",
+  ingestion_complete: "Reading your documents",
+  classification_complete: "Working out what each document is",
+  parsing_complete: "Pulling out the figures",
+  identity_verified: "Checking your PAN",
+  form_selected: "Choosing the right ITR form",
+  discovery_in_progress: "Asking about your deductions",
+  deductions_discovered: "Building your deduction profile",
+  reconciliation_done: "Matching TDS against Form 26AS",
+  computation_done: "Computing both tax regimes",
+  optimization_done: "Looking for savings you have missed",
+  user_decided: "Applying your regime choice",
+  json_generated: "Assembling your return",
+  validated: "Running final checks",
+  complete: "Finished",
+  error: "Something went wrong",
+};
+
+export function phaseLabel(phase: string | null | undefined): string {
+  if (!phase) return "Working";
+  return PHASE_LABELS[phase] ?? phase.replace(/_/g, " ");
+}

@@ -46,7 +46,10 @@ def build_state(**overrides) -> ITRState:
 class TestComputeTaxesContract:
     def test_writes_both_regimes(self):
         result = compute_taxes(build_state())
-        assert set(result) == {"old_regime", "new_regime", "audit_trail", "current_phase"}
+        assert set(result) == {
+            "old_regime", "new_regime", "validation_flags",
+            "audit_trail", "current_phase",
+        }
         assert result["current_phase"] == "computation_done"
 
     def test_both_regimes_share_the_same_breakdown_shape(self):
@@ -104,7 +107,26 @@ class TestTdsSourceIsForm26AS:
         assert result["old_regime"]["tds_already_paid"] == pytest.approx(5_000)
         assert result["new_regime"]["tds_already_paid"] == pytest.approx(5_000)
 
-    def test_missing_form26as_means_no_tds_claimed(self):
+    def test_missing_form26as_falls_back_to_form16(self):
+        state = build_state(form26as=None, form16_parta={"tds_total": 40_000})
+        result = compute_taxes(state)
+        assert result["old_regime"]["tds_already_paid"] == pytest.approx(40_000)
+
+    def test_form26as_without_a_tds_figure_still_falls_back(self):
+        """A 26AS whose TDS field failed to extract is still a non-empty dict
+        because n03 annotates every extraction with confidence bookkeeping.
+        Testing dict truthiness rather than the figure returned nil credit and
+        suppressed the warning that would have explained it."""
+        state = build_state(
+            form26as={"pan": "ABCPK1234F", "extraction_confidence": 0.4},
+            form16_parta={"tds_total": 40_000},
+        )
+        result = compute_taxes(state)
+        assert result["old_regime"]["tds_already_paid"] == pytest.approx(40_000)
+        issues = " ".join(f["issue"] for f in result["validation_flags"])
+        assert "Form 26AS" in issues
+
+    def test_no_tds_anywhere_claims_nothing(self):
         state = build_state(form26as=None)
         result = compute_taxes(state)
         assert result["old_regime"]["tds_already_paid"] == 0.0
@@ -143,6 +165,48 @@ class TestCapitalGains:
     def test_no_capital_gains_leaves_zero(self):
         result = compute_taxes(build_state())
         assert result["old_regime"]["capital_gains_tax"] == 0.0
+
+
+class TestForm16PartAOnly:
+    """A Form 16 Part A carries no salary breakup, only the amount paid and the
+    tax deducted. Reading solely Part B left such a taxpayer with an income of
+    zero and no TDS credit -- a real filing showing 14,89,086 paid and 1,07,304
+    deducted produced a return claiming nil income and nil credit."""
+
+    def part_a_only(self):
+        state = make_initial_state("test", [])
+        state["form16_parta"] = {
+            "employee_pan": "DBIVL4050C",
+            "total_amount_paid": 14_89_086,
+            "tds_total": 1_07_304,
+        }
+        return cast(ITRState, state)
+
+    def test_salary_falls_back_to_amount_paid(self):
+        result = compute_taxes(self.part_a_only())
+        assert result["new_regime"]["gross_total_income"] == pytest.approx(14_14_086)
+        assert result["new_regime"]["taxable_income"] > 0
+
+    def test_tds_falls_back_to_form16_when_no_26as(self):
+        result = compute_taxes(self.part_a_only())
+        assert result["old_regime"]["tds_already_paid"] == pytest.approx(1_07_304)
+
+    def test_warns_that_tds_was_not_cross_verified(self):
+        result = compute_taxes(self.part_a_only())
+        issues = " ".join(f["issue"] for f in result["validation_flags"])
+        assert "Form 26AS" in issues
+
+    def test_form26as_still_wins_when_present(self):
+        """The fallback must not weaken the rule that 26AS is authoritative."""
+        state = self.part_a_only()
+        state["form26as"] = {"total_tds_salary": 90_000}
+        result = compute_taxes(state)
+        assert result["old_regime"]["tds_already_paid"] == pytest.approx(90_000)
+
+    def test_no_documents_at_all_raises_a_blocking_error(self):
+        result = compute_taxes(cast(ITRState, make_initial_state("test", [])))
+        blocking = [f for f in result["validation_flags"] if f["severity"] == "error"]
+        assert blocking, "a return with no income at all must be flagged as unfilable"
 
 
 class TestMissingDataIsSurvivable:

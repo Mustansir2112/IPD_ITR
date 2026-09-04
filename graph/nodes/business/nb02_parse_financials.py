@@ -1,7 +1,9 @@
 from pathlib import Path
 
+from graph.nodes.n04_verify import is_valid_pan
 from graph.state import ITRState
 from ocr.confidence import score_extraction
+from ocr.fallback_classify import looks_like_business_document
 from ocr.nuextract_client import extract_with_nuextract
 
 TEMPLATE_PATH = (
@@ -30,10 +32,18 @@ def parse_financials(state: ITRState) -> dict:
     errors = list(state.get("errors") or [])
     extraction_confidence = dict(state.get("extraction_confidence") or {})
 
+    # Mirrors nb01: an unrecognised document whose text reads like a P&L is
+    # parsed anyway, so a classifier miss does not silently drop the income.
     documents = [
         d for d in (state.get("raw_documents") or [])
-        if (d.get("classified_as") or "") in BUSINESS_DOC_LABELS
-        and (d.get("raw_text") or "").strip()
+        if (d.get("raw_text") or "").strip()
+        and (
+            (d.get("classified_as") or "") in BUSINESS_DOC_LABELS
+            or (
+                (d.get("classified_as") or "unknown") == "unknown"
+                and looks_like_business_document(d.get("raw_text") or "")
+            )
+        )
     ]
 
     if not documents:
@@ -80,6 +90,21 @@ def parse_financials(state: ITRState) -> dict:
     digital_receipts = _num(merged.get("digital_receipts"))
     cash_receipts = _num(merged.get("cash_receipts"))
     net_profit = _num(merged.get("net_profit"))
+    total_expenses = _num(merged.get("total_expenses"))
+
+    # A turnover register or revenue summary states receipts and expenses but
+    # never names a "net profit" line, so the figure came back as None and the
+    # taxpayer's actual profit was simply lost -- nb04 then fell back to the
+    # presumptive estimate with no actual figure to compare it against. The
+    # subtraction is arithmetic, so it belongs here rather than in a prompt.
+    if net_profit is None and gross_receipts is not None and total_expenses is not None:
+        net_profit = gross_receipts - total_expenses
+        merged["net_profit"] = net_profit
+        audit.append(
+            "nb02_parse_financials: net profit not stated, derived as receipts "
+            f"{gross_receipts:,.0f} less expenses {total_expenses:,.0f} "
+            f"= {net_profit:,.0f}"
+        )
 
     # 44AD splits its rate by how receipts were collected, so the two halves
     # must add up. When only the total is known, assume digital -- the taxpayer
@@ -121,5 +146,16 @@ def parse_financials(state: ITRState) -> dict:
     nature = merged.get("business_type")
     if isinstance(nature, str) and nature.strip() and not state.get("business_type"):
         result["business_type"] = nature.strip().lower().replace(" ", "_")
+
+    # n04_verify runs before this node, so a business taxpayer with no salary
+    # document has no PAN by then and their return is flagged unfilable. If the
+    # P&L carries one, adopt it here.
+    if not state.get("user_pan"):
+        candidate = merged.get("proprietor_pan")
+        if is_valid_pan(candidate):
+            pan = str(candidate).strip().upper()
+            result["user_pan"] = pan
+            result["identity_verified"] = True
+            audit.append(f"nb02_parse_financials: PAN {pan} taken from the P&L statement")
 
     return result

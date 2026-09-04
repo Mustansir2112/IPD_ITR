@@ -2,6 +2,7 @@ import json
 
 from agents.models import groq_fast, invoke_with_retry, response_text
 from graph.state import ITRState
+from ocr.fallback_classify import looks_like_business_document
 from tax.business import _44ADA_SPECIFIED_PROFESSIONS as _44ADA_PROFESSIONS
 
 SALARY_DOCS = {"form16_parta", "form16_partb", "salary_slip"}
@@ -28,7 +29,14 @@ _TYPE_KEYWORDS = [
     ("medical", ("doctor", "medical", "physician", "clinic", "dentist", "surgeon",
                  "hospital", "nursing", "pathology", "radiolog")),
     ("legal", ("lawyer", "legal", "advocate", "attorney", "solicitor", "law firm")),
-    ("accountancy", ("accountant", "accountancy", "chartered accountant", "audit",
+    # "audit" is deliberately NOT here. Every audited business uploads an audit
+    # report, and the word appears in its text and usually its filename -- so
+    # matching on it labelled ordinary traders as an accountancy PROFESSION and
+    # taxed them under 44ADA at 50% of receipts instead of 44AD at 6-8%. On a
+    # 68 lakh turnover that is the difference between 4.1 and 34.2 lakh of
+    # declared income. The report proves the business was audited, not that it
+    # performs audits.
+    ("accountancy", ("accountant", "accountancy", "chartered accountancy firm",
                      "bookkeep", "taxation service")),
     ("architecture", ("architect",)),
     ("interior_decoration", ("interior decorat", "interior design")),
@@ -121,8 +129,16 @@ def classify_business(state: ITRState) -> dict:
 
     labels = [d.get("classified_as") or "unknown" for d in documents]
     has_salary_doc = any(label in SALARY_DOCS for label in labels)
-    has_business_doc = any(label in BUSINESS_DOCS for label in labels)
     has_salary_figure = bool(form16b.get("gross_salary"))
+
+    # A document the classifier could not name still counts as business income
+    # if its text says so. Without this, one unrecognised P&L is enough to send
+    # a business taxpayer down the salaried track and zero out their income.
+    has_business_doc = any(label in BUSINESS_DOCS for label in labels) or any(
+        (d.get("classified_as") or "unknown") == "unknown"
+        and looks_like_business_document(d.get("raw_text") or "")
+        for d in documents
+    )
 
     # Deterministic shortcut: with no business documents at all there is nothing
     # for a model to reason about, and spending a cloud call to be told
@@ -145,10 +161,19 @@ def classify_business(state: ITRState) -> dict:
     # the only trustworthy evidence at this point, so taxpayer_type is decided
     # from them and the model is used only to name the line of business.
     pl = state.get("pl_statement") or {}
+    # Must include the unknown-but-business-looking documents that widened
+    # has_business_doc above. Filtering to BUSINESS_DOCS alone left the model
+    # with no text for an unrecognised P&L, so business_type fell back to
+    # "other" and a professional was taxed under 44AD at 6-8% of turnover
+    # instead of 44ADA at 50% of receipts.
     business_text = " ".join(
         (d.get("raw_text") or "")[:600]
         for d in documents
         if (d.get("classified_as") or "") in BUSINESS_DOCS
+        or (
+            (d.get("classified_as") or "unknown") == "unknown"
+            and looks_like_business_document(d.get("raw_text") or "")
+        )
     )
 
     prompt = CLASSIFY_PROMPT.format(

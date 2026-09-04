@@ -27,20 +27,64 @@ TAX_RULES_DIR = Path(__file__).parent.parent.parent / "tax_rules"
 MAX_RULES_CHARS = 18_000
 
 
-def _load_rules(taxpayer_type) -> tuple[str, list[str]]:
-    # deduction_rules first: it carries the instrument lists the descriptions
-    # actually draw on, so it must survive the truncation below.
+# Which phrases in the rule text correspond to each gap this node can raise.
+# Only the paragraphs matching the taxpayer's actual gaps are sent.
+_SECTION_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "80C": ("80C", "80CCE"),
+    "80CCD(1B)": ("80CCD", "National Pension"),
+    "80D-self": ("80D", "health insurance"),
+    "80D-parents": ("80D", "health insurance", "parents"),
+    "24(b)": ("Section 24", "home loan", "housing loan"),
+    "87A-cliff": ("87A", "rebate"),
+}
+
+
+def _load_rules(taxpayer_type, gaps: list[dict]) -> tuple[str, list[str]]:
+    """Selects only the rule paragraphs relevant to the gaps actually found.
+
+    Sending all four rule files cost roughly 4,500 tokens on every call
+    regardless of the taxpayer, which is the single largest consumer of the
+    Groq daily token allowance -- enough to exhaust a free tier in about five
+    filings. A taxpayer with two unused deductions needs the paragraphs for
+    those two sections, not the whole corpus.
+    """
+    sections = {gap.get("section", "") for gap in gaps}
+
     files = ["deduction_rules.txt"]
     if taxpayer_type in ("business", "professional", "mixed"):
         files.append("business_rules.txt")
-    files.append("old_regime_rules.txt")
-    files.append("new_regime_rules.txt")
+    # The 87A rebate is described in the regime files, not the deduction file,
+    # so trimming to deduction_rules alone left the cliff opportunity with no
+    # supporting text at all while still claiming the files had been loaded.
+    if "87A-cliff" in sections:
+        files.append("old_regime_rules.txt")
 
     present = [f for f in files if (TAX_RULES_DIR / f).exists()]
-    context = "\n\n---\n\n".join(
-        (TAX_RULES_DIR / f).read_text(encoding="utf-8") for f in present
-    )
-    return context, present
+    if not present:
+        return "", []
+
+    keywords: set[str] = set()
+    for section in sections:
+        keywords.update(_SECTION_KEYWORDS.get(section, ()))
+
+    paragraphs: list[str] = []
+    used: list[str] = []
+    for name in present:
+        matched = False
+        for para in (TAX_RULES_DIR / name).read_text(encoding="utf-8").split("\n\n"):
+            para = para.strip()
+            if not para:
+                continue
+            # With no gaps there is nothing to describe, so nothing is sent.
+            if keywords and any(k.lower() in para.lower() for k in keywords):
+                paragraphs.append(para)
+                matched = True
+        # Only report a file as used if a paragraph from it actually survived
+        # the filter, so rag_context_used stays truthful.
+        if matched:
+            used.append(name)
+
+    return "\n\n".join(paragraphs), used
 
 
 def _bounded_rules(context: str) -> str:
@@ -209,7 +253,7 @@ def optimize_taxes(state: ITRState) -> dict:
     if cliff:
         gaps.insert(0, cliff)
 
-    rules_context, files_loaded = _load_rules(state.get("taxpayer_type"))
+    rules_context, files_loaded = _load_rules(state.get("taxpayer_type"), gaps)
 
     if not gaps:
         audit.append("n10_optimize: no unused deduction capacity found")

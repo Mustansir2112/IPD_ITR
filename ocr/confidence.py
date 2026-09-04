@@ -10,6 +10,11 @@ CRITICAL_FIELDS = {
     "bank_statement": ["estimated_annual_gross"],
     "itr3_pl": ["gross_receipts", "net_profit"],
     "capital_gains": [],
+    # Neither figure is individually required: a certificate states the salary
+    # either monthly or annually, never both. That "one of" rule is checked as
+    # a plausibility failure instead, since a critical-field list cannot
+    # express it without penalising every valid certificate.
+    "salary_certificate": ["employer_name"],
 }
 
 
@@ -54,6 +59,14 @@ def _plausibility_failures(result: dict) -> list[str]:
             f"{settings.STANDARD_DEDUCTION_OLD} (old regime) or "
             f"{settings.STANDARD_DEDUCTION_NEW} (new regime)"
         )
+
+    # A salary certificate that names no income figure at all is not usable as
+    # proof of salary, however cleanly the rest of it extracted.
+    if "gross_monthly_income" in result or "gross_annual_income" in result:
+        monthly = _as_number(result.get("gross_monthly_income"))
+        annual = _as_number(result.get("gross_annual_income"))
+        if not (monthly and monthly > 0) and not (annual and annual > 0):
+            failures.append("salary certificate states no gross income figure")
 
     return failures
 

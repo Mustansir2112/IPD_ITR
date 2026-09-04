@@ -1,7 +1,7 @@
 import { AlertCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 
 import { eventsUrl, resumeSession } from "../api/client";
 import { DiscoveryChat } from "../components/chat/DiscoveryChat";
@@ -15,14 +15,16 @@ import { RegimeComparison } from "../components/results/RegimeComparison";
 import { Card } from "../components/ui/Card";
 import { ProgressBar } from "../components/ui/ProgressBar";
 import { Spinner } from "../components/ui/Spinner";
+import { phaseLabel } from "../lib/format";
 import { useSessionStore } from "../store/useSessionStore";
 import type { SessionEvent } from "../types";
 
 export function ProcessingPage() {
   const navigate = useNavigate();
+  const { sessionId: routeSessionId } = useParams<{ sessionId: string }>();
   const [submitting, setSubmitting] = useState(false);
 
-  const sessionId = useSessionStore((s) => s.sessionId);
+  const adoptSessionId = useSessionStore((s) => s.adoptSessionId);
   const phase = useSessionStore((s) => s.phase);
   const percent = useSessionStore((s) => s.percent);
   const status = useSessionStore((s) => s.status);
@@ -35,9 +37,15 @@ export function ProcessingPage() {
   const recordAnswer = useSessionStore((s) => s.recordAnswer);
   const markAnswered = useSessionStore((s) => s.markAnswered);
 
+  // The id in the URL is the source of truth, so a refresh mid-filing rejoins
+  // the same session instead of dropping the user back at the upload screen.
   useEffect(() => {
-    if (!sessionId) {
-      navigate("/");
+    if (routeSessionId) adoptSessionId(routeSessionId);
+  }, [routeSessionId, adoptSessionId]);
+
+  useEffect(() => {
+    if (!routeSessionId) {
+      navigate("/", { replace: true });
       return;
     }
 
@@ -45,41 +53,55 @@ export function ProcessingPage() {
     // EventSource covers the whole session. The browser reconnects on its own
     // if the connection drops, and the server re-sends current state on
     // connect, so no manual retry is needed here.
-    const source = new EventSource(eventsUrl(sessionId));
+    const source = new EventSource(eventsUrl(routeSessionId));
 
     source.onmessage = (message) => {
       const event = JSON.parse(message.data) as SessionEvent;
       updateFromSSE(event);
       if (event.status === "complete") {
         source.close();
-        navigate("/results");
+        navigate(`/results/${routeSessionId}`, { replace: true });
       }
     };
 
     source.onerror = () => {
       // EventSource retries by itself; only a closed socket is terminal.
       if (source.readyState === EventSource.CLOSED) {
-        toast.error("Lost connection to the server.");
+        toast.error(
+          "Lost connection to the server. Check that the backend is running, " +
+            "then reload this page to rejoin your session.",
+        );
       }
     };
 
     return () => source.close();
-  }, [sessionId, navigate, updateFromSSE]);
+  }, [routeSessionId, navigate, updateFromSSE]);
 
   const submit = useCallback(
     async (userInput: unknown) => {
-      if (!sessionId) return;
+      if (!routeSessionId) return;
       setSubmitting(true);
       try {
-        await resumeSession(sessionId, userInput, interruptId);
+        await resumeSession(routeSessionId, userInput, interruptId);
         markAnswered(interruptId);
-      } catch {
-        toast.error("Could not submit your answer. Please try again.");
+      } catch (error) {
+        // A 409 means this question was already answered, which happens when a
+        // reconnect replays a stale interrupt. Nothing is lost, so say so
+        // plainly rather than implying the answer failed.
+        const status =
+          typeof error === "object" && error !== null && "response" in error
+            ? (error as { response?: { status?: number } }).response?.status
+            : undefined;
+        toast.error(
+          status === 409
+            ? "That question was already answered. Continuing."
+            : "Could not submit your answer. Please try again.",
+        );
       } finally {
         setSubmitting(false);
       }
     },
-    [sessionId, interruptId, markAnswered],
+    [routeSessionId, interruptId, markAnswered],
   );
 
   const waiting = status === "waiting_for_input" && interruptData !== null;
@@ -87,8 +109,16 @@ export function ProcessingPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
-      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-6 py-8 lg:grid-cols-[260px_1fr]">
-        <aside className="space-y-5">
+      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-[260px_1fr]">
+        {/* On a phone the grid collapses to one column, and a thirteen-step
+            list above the question would push what the user must answer below
+            the fold. So the bar alone leads on small screens and the full step
+            list is desktop-only. */}
+        <div className="lg:hidden">
+          <ProgressBar percent={percent} />
+        </div>
+
+        <aside className="hidden space-y-5 lg:block">
           <ProgressBar percent={percent} />
           <PhaseTracker percent={percent} hasError={errors.length > 0} />
         </aside>
@@ -141,7 +171,7 @@ export function ProcessingPage() {
           ) : (
             <Card
               title="Working on your return"
-              subtitle={phase.replace(/_/g, " ")}
+              subtitle={phaseLabel(phase)}
               actions={<Spinner />}
             >
               <AuditLog entries={auditTrail} />

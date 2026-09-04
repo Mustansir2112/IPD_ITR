@@ -1,3 +1,4 @@
+from graph.nodes._income import derive_gross_salary
 from graph.state import ITRState
 
 ITR1_INCOME_CEILING = 50_00_000
@@ -27,14 +28,9 @@ def _has_capital_gains(capital_gains) -> bool:
 def select_itr_form(state: ITRState) -> dict:
     audit = list(state.get("audit_trail") or [])
 
-    form16_partb = state.get("form16_partb") or {}
-    bank_analysis = state.get("bank_analysis") or {}
-
-    gross = _to_number(
-        form16_partb.get("gross_salary")
-        or bank_analysis.get("estimated_annual_gross")
-        or 0
-    )
+    # Falls back to Form 16 Part A when Part B is absent; picking the wrong
+    # form because income read as zero would be as wrong as the zero itself.
+    gross, _source = derive_gross_salary(state)
 
     # ITR-1 (Sahaj) cannot report capital gains at all, regardless of how small
     # the income is, so the presence of any gain forces ITR-2.

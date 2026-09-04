@@ -1,4 +1,6 @@
 {
+  "proprietor_name": "string - name of the proprietor, partner or assessee",
+  "proprietor_pan": "string - 10 character PAN of the proprietor or assessee, format AAAAA9999A",
   "business_name": "string - name of the business or proprietorship",
   "business_type": "string - nature of business or profession",
   "gross_receipts": "number - total turnover or gross receipts for the year",

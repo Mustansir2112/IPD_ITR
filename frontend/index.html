@@ -1,13 +1,29 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-IN">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>frontend</title>
+    <meta name="theme-color" content="#16233A" />
+    <meta
+      name="description"
+      content="Prepare your Indian income tax return for FY 2024-25. Reads your Form 16, finds deductions you missed, and shows whether the old or new regime leaves you better off."
+    />
+    <!-- Tax documents are private; keep this out of search indexes. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <title>ITR Agent — Income Tax Return for FY 2024-25</title>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <div style="max-width: 34rem; margin: 4rem auto; padding: 0 1.5rem; font-family: system-ui, sans-serif; line-height: 1.6;">
+        <h1 style="font-size: 1.25rem;">JavaScript is required</h1>
+        <p>
+          ITR Agent needs JavaScript to read your documents and show your tax
+          computation. Please enable it and reload this page.
+        </p>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

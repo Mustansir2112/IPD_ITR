@@ -14,8 +14,11 @@ class Settings(BaseSettings):
     GOOGLE_API_KEY: str = ""
 
     # -- Model names ---------------------------------------------------------
-    GROQ_LARGE_MODEL: str = "llama-3.3-70b-versatile"
-    GROQ_FAST_MODEL: str = "llama-3.1-8b-instant"
+    # Groq retired the entire Llama family; llama-3.3-70b-versatile and
+    # llama-3.1-8b-instant now return 404 model_not_found. These are the
+    # current large/fast pair on the platform, both verified working.
+    GROQ_LARGE_MODEL: str = "openai/gpt-oss-120b"
+    GROQ_FAST_MODEL: str = "openai/gpt-oss-20b"
     # Gemini 1.5 Flash/Pro (named in the architecture doc) were retired by
     # Google and now 404. Their 2.5 replacements are closed to new API projects
     # -- Google returns "no longer available to new users" -- so a freshly

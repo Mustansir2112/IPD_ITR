@@ -5,15 +5,76 @@
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    @apply bg-ink-50 text-ink-900 font-sans;
+    @apply bg-ink-50 text-ink-900 font-sans antialiased;
+    /* A barely-visible grid keeps large empty areas from reading as an
+       unfinished page without competing with anything on top of it. */
+    background-image:
+      radial-gradient(circle at 1px 1px, rgba(44, 62, 92, 0.045) 1px, transparent 0);
+    background-size: 28px 28px;
+    background-attachment: fixed;
+  }
+
+  /* Keyboard users need to see where they are. Applied once here rather than
+     per-component so nothing can be built without it. */
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid theme("colors.accent.600");
+    outline-offset: 2px;
+    border-radius: 3px;
   }
 
   /* Tax figures line up column-wise only if the digits are the same width,
      which matters on every amount table in this app. */
   .tabular {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  /* The three surface levels every page is built from. Defined once so a new
+     panel cannot accidentally invent a fourth border/shadow combination. */
+  .surface {
+    @apply rounded-xl border border-ink-200 bg-white shadow-card;
+  }
+
+  .surface-raised {
+    @apply rounded-xl border border-ink-200 bg-white shadow-lift;
+  }
+
+  .surface-sunken {
+    @apply rounded-lg border border-ink-200 bg-ink-50;
+  }
+
+  /* Section labels above a group of figures. */
+  .eyebrow {
+    @apply text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-ink-500;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-ink-700 px-4 py-2.5
+           text-sm font-semibold text-white shadow-card transition
+           hover:bg-ink-800 active:bg-ink-900
+           disabled:cursor-not-allowed disabled:bg-ink-300 disabled:shadow-none;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-ink-200
+           bg-white px-4 py-2.5 text-sm font-semibold text-ink-700 shadow-card transition
+           hover:border-ink-300 hover:bg-ink-50
+           disabled:cursor-not-allowed disabled:text-ink-400 disabled:shadow-none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

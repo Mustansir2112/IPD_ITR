@@ -75,6 +75,7 @@ export function ConfidenceConfirm({
             </div>
             <input
               inputMode="numeric"
+              aria-label={`Corrected amount for ${readableField(field)} from ${sourceOf(field)}`}
               placeholder="Correct amount"
               value={values[field] ?? ""}
               onChange={(e) =>

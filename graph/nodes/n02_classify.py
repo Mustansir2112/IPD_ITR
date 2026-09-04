@@ -2,6 +2,7 @@ from pathlib import Path
 
 from agents.models import local_classify
 from graph.state import ITRState
+from ocr.fallback_classify import classify_by_keywords
 
 PROMPT_PATH = Path(__file__).parent.parent.parent / "ocr" / "nuextract_templates" / "classify.txt"
 
@@ -63,26 +64,78 @@ def classify_documents(state: ITRState) -> dict:
         }
 
     classified = []
+    model_failures = 0
+
     for doc in state.get("raw_documents") or []:
         text = doc.get("raw_text") or ""
 
         if not text.strip():
+            classified.append(dict(doc, classified_as="unknown"))
+            audit.append(f"n02_classify: {doc.get('filename')} -> unknown (no text)")
+            continue
+
+        label = None
+        try:
+            prompt = prompt_template.replace("{document_text}", text[:800])
+            response = local_classify.invoke(prompt)
+            label = _parse_label(getattr(response, "content", "") or "")
+        except Exception as e:
+            model_failures += 1
+            errors.append(f"Classification model unavailable for {doc.get('filename')}: {e}")
+
+        # Keywords take over when the model was unreachable or unsure. Leaving
+        # a business document labelled "unknown" would route its owner down the
+        # salaried track and hand them a return showing no income at all.
+        if label in (None, "unknown"):
+            guess = classify_by_keywords(text)
+            if guess:
+                reason = "model unavailable" if label is None else "model unsure"
+                audit.append(
+                    f"n02_classify: {doc.get('filename')} -> {guess} "
+                    f"(by keywords, {reason})"
+                )
+                classified.append(dict(doc, classified_as=guess))
+                continue
             label = "unknown"
-        else:
-            try:
-                prompt = prompt_template.replace("{document_text}", text[:800])
-                response = local_classify.invoke(prompt)
-                label = _parse_label(getattr(response, "content", "") or "")
-            except Exception as e:
-                label = "unknown"
-                errors.append(f"Classification failed for {doc.get('filename')}: {e}")
 
         classified.append(dict(doc, classified_as=label))
         audit.append(f"n02_classify: {doc.get('filename')} -> {label}")
 
-    return {
+    result = {
         "raw_documents": classified,
         "errors": errors,
         "audit_trail": audit,
         "current_phase": "classification_complete",
     }
+
+    # A local model outage changes what the taxpayer is told, so it has to be
+    # visible. Severity depends on whether the fallback actually recovered the
+    # document: an error flag blocks the whole return on the results page, and
+    # a correctly keyword-classified filing does not deserve that. Only
+    # documents left as "unknown" are genuinely unusable.
+    if model_failures:
+        flags = list(state.get("validation_flags") or [])
+        unresolved = sum(1 for d in classified if d.get("classified_as") == "unknown")
+        flags.append({
+            "field": "document_classification",
+            "issue": (
+                f"The local document reader was unreachable for {model_failures} "
+                f"document(s). "
+                + (
+                    f"{unresolved} could not be identified at all, so figures from "
+                    f"them are missing. Start Ollama and run again."
+                    if unresolved
+                    else "They were identified by keyword instead, which is less "
+                         "reliable than the reader. Start Ollama and run again to "
+                         "confirm this return."
+                )
+            ),
+            "severity": "error" if unresolved else "warning",
+        })
+        result["validation_flags"] = flags
+        audit.append(
+            f"n02_classify: local model unreachable for {model_failures} document(s), "
+            f"{unresolved} left unidentified"
+        )
+
+    return result

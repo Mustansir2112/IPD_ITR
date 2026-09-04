@@ -1,4 +1,8 @@
 {
+  "employee_name": "string - name of the employee",
+  "employee_pan": "string - 10 character PAN of the employee, format AAAAA9999A",
+  "employer_name": "string - name of the employer",
+  "assessment_year": "string - e.g. 2025-26",
   "gross_salary": "number - total salary before any deductions (Section 17(1))",
   "basic_salary": "number - basic pay component",
   "hra_received": "number - house rent allowance received",

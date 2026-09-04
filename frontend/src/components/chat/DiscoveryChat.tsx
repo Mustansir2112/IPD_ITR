@@ -71,6 +71,10 @@ export function DiscoveryChat({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           disabled={submitting}
+          // The question itself is the label; a generic "answer" would give a
+          // screen-reader user no idea what is being asked.
+          aria-label={`Your answer to: ${interrupt.question}`}
+          autoComplete="off"
           placeholder="Type your answer, or say you have none"
           className="flex-1 rounded-lg border border-ink-200 px-3 py-2 text-sm text-ink-900 outline-none placeholder:text-ink-300 focus:border-ink-500 disabled:bg-ink-50"
         />

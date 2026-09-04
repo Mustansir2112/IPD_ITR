@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { startSession } from "../api/client";
 import { Footer } from "../components/layout/Footer";
 import { Navbar } from "../components/layout/Navbar";
+import { SystemStatus } from "../components/layout/SystemStatus";
 import { Card } from "../components/ui/Card";
 import { Spinner } from "../components/ui/Spinner";
 import { DropZone } from "../components/upload/DropZone";
@@ -31,7 +32,7 @@ export function LandingPage() {
     try {
       const { session_id } = await startSession(files);
       setSessionId(session_id);
-      navigate("/processing");
+      navigate(`/processing/${session_id}`);
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Could not start the session.";
@@ -43,7 +44,8 @@ export function LandingPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-10">
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
+        <SystemStatus />
         <h1 className="text-2xl font-semibold tracking-tight text-ink-900">
           File your income tax return
         </h1>

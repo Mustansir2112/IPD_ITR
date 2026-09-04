@@ -25,6 +25,11 @@ class ITRState(TypedDict):
     form16_partb: Optional[dict]
     form26as: Optional[dict]
     bank_analysis: Optional[dict]
+    # An employer's salary certificate / income-proof letter. Not a Form 16 --
+    # it carries a monthly figure and no Chapter VI-A breakup -- but for a
+    # taxpayer whose employer never issued a Form 16 it is the only evidence of
+    # salary there is, and dropping it filed a return showing no income.
+    salary_certificate: Optional[dict]
     form16_available: bool
 
     # -- Parsed business data ---------------------------------------------------------
@@ -102,6 +107,7 @@ def make_initial_state(session_id: str, uploaded_file_paths: List[str]) -> dict:
         "form16_partb":                  None,
         "form26as":                      None,
         "bank_analysis":                 None,
+        "salary_certificate":            None,
         "form16_available":              False,
         "taxpayer_type":                 None,
         "gross_receipts":                None,
