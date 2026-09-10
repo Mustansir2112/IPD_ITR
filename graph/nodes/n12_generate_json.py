@@ -1,4 +1,5 @@
 from graph.state import ITRState
+from tax.capital_gains import normalise_capital_gains
 from tax.deductions import (
     MAX_80C,
     MAX_80CCD_1B,
@@ -35,6 +36,7 @@ def generate_json(state: ITRState) -> dict:
     breakdown = state.get("final_tax_breakdown") or {}
     profile = state.get("deduction_profile") or {}
     form16 = state.get("form16_partb") or {}
+    capital_gains = normalise_capital_gains(state.get("capital_gains") or {})
     parta = state.get("form16_parta") or {}
     form26as = state.get("form26as") or {}
     bank = state.get("bank_analysis") or {}
@@ -104,6 +106,30 @@ def generate_json(state: ITRState) -> dict:
             "IncomeFromOtherSources": _num(profile.get("savings_interest")),
             "GrossTotalIncome": _num(breakdown.get("gross_total_income")),
         },
+        # Schedule CG has to state the two halves of FY 2024-25 separately:
+        # the rates changed on 23 July 2024, so a single combined figure cannot
+        # be reconciled against the tax charged on it.
+        "ScheduleCapitalGains": {
+            "EquitySTCG_111A_UpTo22Jul2024": _num(capital_gains.get("equity_stcg_before_23jul")),
+            "EquitySTCG_111A_From23Jul2024": _num(capital_gains.get("equity_stcg_from_23jul"))
+                                             or _num(capital_gains.get("equity_stcg")),
+            "EquityLTCG_112A_UpTo22Jul2024": _num(capital_gains.get("equity_ltcg_before_23jul")),
+            "EquityLTCG_112A_From23Jul2024": _num(capital_gains.get("equity_ltcg_from_23jul"))
+                                             or _num(capital_gains.get("equity_ltcg")),
+            "PropertyLTCG_112_UpTo22Jul2024": _num(capital_gains.get("property_ltcg_before_23jul")),
+            "PropertyLTCG_112_From23Jul2024": _num(capital_gains.get("property_ltcg_from_23jul"))
+                                              or _num(capital_gains.get("property_ltcg")),
+            "DebtLTCG_112_UpTo22Jul2024": _num(capital_gains.get("debt_ltcg_before_23jul")),
+            "DebtLTCG_112_From23Jul2024": _num(capital_gains.get("debt_ltcg_from_23jul"))
+                                          or _num(capital_gains.get("debt_ltcg")),
+            # Charged at slab rates rather than a special one, so these sit
+            # inside total income rather than in the special-rate pot.
+            "PropertySTCG_SlabRated": _num(capital_gains.get("property_stcg")),
+            "DebtSTCG_SlabRated_Section50AA": _num(capital_gains.get("debt_stcg")),
+            "Section112AExemptionClaimed": _num(breakdown.get("section_112a_exemption_used")),
+            "IndexationOptionUsed": bool(breakdown.get("indexation_option_used")),
+            "PeriodSplitAssumed": bool(breakdown.get("capital_gains_dates_assumed")),
+        },
         "DeductionsVI_A": deductions_via,
         "TaxComputation": {
             "TotalIncome": _num(breakdown.get("taxable_income")),
@@ -111,6 +137,12 @@ def generate_json(state: ITRState) -> dict:
             "RebateSection87A": _num(breakdown.get("rebate_87a")),
             "TaxAfterRebate": _num(breakdown.get("tax_after_rebate")),
             "CapitalGainsTax": _num(breakdown.get("capital_gains_tax")),
+            # The return has to state surcharge and marginal relief as their
+            # own lines; a total that silently includes them cannot be
+            # reconciled by anyone checking the computation.
+            "Surcharge": _num(breakdown.get("surcharge")),
+            "SurchargeRate": _num(breakdown.get("surcharge_rate")),
+            "MarginalRelief": _num(breakdown.get("marginal_relief")),
             "HealthAndEducationCess": _num(breakdown.get("cess")),
             "TotalTaxLiability": _num(breakdown.get("total_tax_liability")),
         },

@@ -35,16 +35,21 @@ export function DownloadButtons({ sessionId }: { sessionId: string }) {
   ];
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-3">
       {buttons.map(({ artifact, Icon, label, hint }) => (
         <button
           key={artifact}
           type="button"
           onClick={() => handle(artifact)}
           disabled={busy !== null}
-          className="flex items-center gap-3 rounded-lg border border-ink-200 bg-white px-4 py-3 text-left transition-colors hover:border-ink-300 hover:bg-ink-50 disabled:cursor-not-allowed disabled:opacity-60"
+          className="group flex items-center gap-3 rounded-lg border border-ink-200 bg-white px-4 py-3 text-left shadow-card transition hover:border-accent-400 hover:bg-accent-50/40 hover:shadow-lift disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none"
         >
-          <Icon className="h-5 w-5 shrink-0 text-ink-700" aria-hidden="true" />
+          <span
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ink-100 text-ink-700 transition-colors group-hover:bg-accent-100 group-hover:text-accent-700"
+            aria-hidden="true"
+          >
+            <Icon className="h-4 w-4" />
+          </span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold text-ink-900">{label}</span>
             <span className="block text-xs text-ink-500">{hint}</span>

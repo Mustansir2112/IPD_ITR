@@ -327,7 +327,38 @@ async def health():
     except Exception:
         ollama_up = False
 
+    # A key being present says nothing about whether the models it addresses
+    # still exist. Groq retired the whole Llama family on a published date, and
+    # because this check only tested for a non-empty key it kept reporting "ok"
+    # while nb01, n06, n10 and n11 all failed with 404 model_not_found. Asking
+    # the platform about each configured model costs no tokens and no quota.
+    groq_models = sorted({settings.GROQ_LARGE_MODEL, settings.GROQ_FAST_MODEL})
+    retired: list[str] = []
     groq_ok = bool(settings.GROQ_API_KEY)
+
+    if groq_ok:
+        try:
+            async with httpx.AsyncClient(timeout=4.0) as client:
+                for model in groq_models:
+                    response = await client.get(
+                        f"https://api.groq.com/openai/v1/models/{model}",
+                        headers={"Authorization": f"Bearer {settings.GROQ_API_KEY}"},
+                    )
+                    if response.status_code == 404:
+                        retired.append(model)
+                    elif response.status_code in (401, 403):
+                        # A rejected key is a different failure from a retired
+                        # model, and must not be reported as one.
+                        groq_ok = False
+                        break
+        except Exception:
+            # Network trouble is not evidence that a model was decommissioned,
+            # so leave both lists alone rather than raising a false alarm.
+            pass
+
+    if retired:
+        groq_ok = False
+
     gemini_ok = bool(settings.GOOGLE_API_KEY)
 
     return HealthResponse(
@@ -336,4 +367,6 @@ async def health():
         gemini=gemini_ok,
         ollama=ollama_up,
         models=models,
+        groq_models=groq_models,
+        retired_models=retired,
     )

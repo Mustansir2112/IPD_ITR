@@ -15,7 +15,7 @@ function Row({
   return (
     <div
       className={`flex items-baseline justify-between py-1.5 ${
-        strong ? "border-t border-ink-200 pt-2.5 font-semibold" : ""
+        strong ? "mt-1 border-t border-ink-200 pt-2.5 font-semibold" : ""
       }`}
     >
       <span className={`text-sm ${muted ? "text-ink-500" : "text-ink-700"}`}>
@@ -45,6 +45,14 @@ export function TaxBreakdown({ breakdown }: { breakdown: Breakdown }) {
 
   return (
     <div>
+      <p className="eyebrow">Income</p>
+      {(breakdown.standard_deduction ?? 0) > 0 && (
+        <Row
+          label="Standard deduction (Section 16)"
+          value={formatDeduction(breakdown.standard_deduction)}
+          muted
+        />
+      )}
       <Row label="Gross total income" value={formatINR(breakdown.gross_total_income)} />
       <Row
         label="Total deductions"
@@ -53,7 +61,8 @@ export function TaxBreakdown({ breakdown }: { breakdown: Breakdown }) {
       />
       <Row label="Taxable income" value={formatINR(breakdown.taxable_income)} strong />
 
-      <div className="mt-3">
+      <p className="eyebrow mt-5">Tax on that income</p>
+      <div className="mt-1">
         <Row label="Tax on income" value={formatINR(breakdown.tax_on_income)} />
         {breakdown.rebate_87a > 0 && (
           <Row
@@ -68,6 +77,19 @@ export function TaxBreakdown({ breakdown }: { breakdown: Breakdown }) {
             value={formatINR(breakdown.capital_gains_tax)}
           />
         )}
+        {(breakdown.surcharge_before_relief ?? 0) > 0 && (
+          <Row
+            label={`Surcharge at ${Math.round((breakdown.surcharge_rate ?? 0) * 100)}%`}
+            value={formatINR(breakdown.surcharge_before_relief)}
+          />
+        )}
+        {(breakdown.marginal_relief ?? 0) > 0 && (
+          <Row
+            label="Less: marginal relief"
+            value={formatDeduction(breakdown.marginal_relief)}
+            muted
+          />
+        )}
         <Row label="Health and education cess" value={formatINR(breakdown.cess)} />
         <Row
           label="Total tax liability"
@@ -76,7 +98,8 @@ export function TaxBreakdown({ breakdown }: { breakdown: Breakdown }) {
         />
       </div>
 
-      <div className="mt-3">
+      <p className="eyebrow mt-5">Tax already paid</p>
+      <div className="mt-1">
         <Row
           label="TDS already deducted"
           value={formatDeduction(breakdown.tds_already_paid)}
@@ -92,10 +115,12 @@ export function TaxBreakdown({ breakdown }: { breakdown: Breakdown }) {
       </div>
 
       <div
-        className={`mt-4 flex items-center justify-between rounded-lg border px-4 py-3 ${tone}`}
+        className={`mt-5 flex items-center justify-between rounded-xl border px-4 py-3.5 ${tone}`}
       >
         <span className="text-sm font-semibold">{positionLabel(position)}</span>
-        <span className="tabular text-lg font-semibold">{formatINR(amount)}</span>
+        <span className="tabular text-xl font-semibold tracking-tight">
+          {formatINR(amount)}
+        </span>
       </div>
     </div>
   );

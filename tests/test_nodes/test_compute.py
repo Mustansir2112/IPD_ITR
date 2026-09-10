@@ -79,7 +79,7 @@ class TestScenarioNumbers:
     def test_new_regime_uses_the_larger_standard_deduction(self):
         result = compute_taxes(build_state())["new_regime"]
         assert result["taxable_income"] == pytest.approx(7_25_000)
-        assert result["total_deductions"] == pytest.approx(75_000)
+        assert result["standard_deduction"] == pytest.approx(75_000)
 
     def test_old_regime_wins_for_this_taxpayer(self):
         result = compute_taxes(build_state())

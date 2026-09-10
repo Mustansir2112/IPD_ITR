@@ -80,7 +80,7 @@ export function PresumptiveOptIn({
           type="button"
           onClick={() => onDecide(true)}
           disabled={submitting}
-          className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-ink-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-ink-900 disabled:cursor-not-allowed disabled:bg-ink-300"
+          className="btn-primary flex-1"
         >
           {submitting && <Spinner className="h-4 w-4 text-white" />}
           Opt in to Section {scheme}

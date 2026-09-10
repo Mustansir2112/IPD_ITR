@@ -1,7 +1,6 @@
 from graph.nodes._income import derive_advance_tax, derive_gross_salary, derive_tds
 from graph.state import ITRState
-from tax.capital_gains import compute_total_capital_gains_tax
-from tax.deductions import CESS_RATE
+from tax.capital_gains import normalise_capital_gains
 from tax.regimes import compute_new_regime, compute_old_regime
 
 _SCORER_KEYS = {"extraction_confidence", "field_flags", "plausibility_issues"}
@@ -16,25 +15,6 @@ def _to_number(value) -> float:
         except ValueError:
             return 0.0
     return 0.0
-
-
-def _apply_capital_gains(breakdown: dict, cg_tax: float) -> dict:
-    """Capital gains are taxed at their own special rates in both regimes, so
-    they sit outside the slab computation. Cess still applies to them."""
-    if cg_tax <= 0:
-        breakdown["capital_gains_tax"] = 0.0
-        return breakdown
-
-    cg_cess = cg_tax * CESS_RATE
-    breakdown["capital_gains_tax"] = cg_tax
-    breakdown["cess"] = breakdown["cess"] + cg_cess
-    breakdown["total_tax_liability"] = breakdown["total_tax_liability"] + cg_tax + cg_cess
-    breakdown["net_payable_or_refund"] = (
-        breakdown["total_tax_liability"]
-        - breakdown["tds_already_paid"]
-        - breakdown["advance_tax_paid"]
-    )
-    return breakdown
 
 
 def compute_taxes(state: ITRState) -> dict:
@@ -65,7 +45,16 @@ def compute_taxes(state: ITRState) -> dict:
         "parents_senior_citizen": bool(profile.get("parents_senior_citizen")),
         "home_loan_interest": _to_number(profile.get("home_loan_interest")),
         "donations_80g": _to_number(profile.get("donations_80g")),
+        "savings_interest": _to_number(profile.get("savings_interest")),
+        "deposit_interest": _to_number(profile.get("deposit_interest")),
     }
+
+    capital_gains = normalise_capital_gains(state.get("capital_gains") or {})
+    age_bracket = profile.get("age_bracket") or (
+        "senior" if profile.get("self_senior_citizen") else "below_60"
+    )
+    employer_nps = _to_number(profile.get("employer_nps_contribution"))
+    other_income = _to_number(profile.get("other_income"))
 
     old_regime = compute_old_regime(
         gross_salary=gross_salary,
@@ -77,24 +66,24 @@ def compute_taxes(state: ITRState) -> dict:
         deductions=deductions,
         tds_paid=tds_paid,
         advance_tax=advance_tax,
+        other_income=other_income,
+        capital_gains=capital_gains,
+        age_bracket=age_bracket,
+        employer_nps_contribution=employer_nps,
+        government_employee=bool(profile.get("government_employee")),
     )
     new_regime = compute_new_regime(
         gross_salary=gross_salary,
         professional_tax=professional_tax,
         tds_paid=tds_paid,
         advance_tax=advance_tax,
+        other_income=other_income,
+        capital_gains=capital_gains,
+        age_bracket=age_bracket,
+        employer_nps_contribution=employer_nps,
     )
 
-    capital_gains = {
-        k: _to_number(v)
-        for k, v in (state.get("capital_gains") or {}).items()
-        if k not in _SCORER_KEYS
-    }
-    cg = compute_total_capital_gains_tax(capital_gains)
-    cg_tax = cg["total_capital_gains_tax"]
-
-    old_regime = _apply_capital_gains(old_regime, cg_tax)
-    new_regime = _apply_capital_gains(new_regime, cg_tax)
+    cg_tax = old_regime["capital_gains_tax"]
 
     audit.append(
         "n09_compute_taxes: gross {:,.0f} from {}, TDS {:,.0f} from {}".format(
@@ -130,6 +119,30 @@ def compute_taxes(state: ITRState) -> dict:
 
     if cg_tax > 0:
         audit.append(f"n09_compute_taxes: capital gains tax {cg_tax:,.0f} added to both regimes")
+    if old_regime.get("capital_gains_dates_assumed"):
+        flags.append({
+            "field": "capital_gains",
+            "issue": "Your capital gains statement did not separate transactions "
+                     "before and after 23 July 2024, when the rates changed. The "
+                     "higher post-July rates were applied to all of them, so the "
+                     "tax may be overstated if you sold earlier in the year. "
+                     "Upload a statement that splits the year at that date.",
+            "severity": "warning",
+        })
+    if old_regime.get("indexation_option_used"):
+        audit.append(
+            "n09_compute_taxes: property gain taxed at 20% with indexation rather "
+            "than 12.5% without, being the lower of the two"
+        )
+    for label, regime in (("OLD", old_regime), ("NEW", new_regime)):
+        if regime["surcharge_rate"] > 0:
+            audit.append(
+                "n09_compute_taxes: {} surcharge at {:.0%} = {:,.0f}{}".format(
+                    label, regime["surcharge_rate"], regime["surcharge"],
+                    " after marginal relief of {:,.0f}".format(regime["marginal_relief"])
+                    if regime["marginal_relief"] > 0 else "",
+                )
+            )
     audit.append(
         "n09_compute_taxes: OLD taxable {:,.0f} liability {:,.0f} | "
         "NEW taxable {:,.0f} liability {:,.0f}".format(

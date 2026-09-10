@@ -1,10 +1,147 @@
+"""Full regime computations. FY 2024-25 / AY 2025-26.
+
+The order below is the order the Act prescribes, and it matters:
+
+    salary less exempt allowances and section 16 deductions
+    plus other heads of income
+    = gross total income
+    less Chapter VI-A                       -> total income
+    slab tax on total income excluding special-rate capital gains
+    plus tax on those gains at their own rates
+    less section 87A rebate                 (slab tax only)
+    plus surcharge                          (15% ceiling on the gains portion)
+    less marginal relief
+    plus 4% cess                            (last, on everything)
+
+Capital gains used to be bolted on in the node AFTER the regime had finished,
+which put them outside the surcharge base entirely and let the 87A rebate be
+granted on the strength of the slab income alone.
+"""
+
+from tax.capital_gains import compute_total_capital_gains_tax, slab_taxed_gains
 from tax.deductions import (
+    MAX_PROFESSIONAL_TAX,
     STANDARD_DEDUCTION_NEW,
     STANDARD_DEDUCTION_OLD,
+    compute_80ccd_2,
     compute_chapter_via_deductions,
+    standard_deduction_allowed,
 )
 from tax.hra import calculate_hra_exemption
-from tax.slabs import apply_cess, apply_rebate_87a, calculate_new_regime_tax, calculate_old_regime_tax
+from tax.slabs import (
+    CESS_RATE,
+    apply_rebate_87a,
+    calculate_new_regime_tax,
+    calculate_old_regime_tax,
+    old_slabs_for_age,
+)
+from tax.surcharge import band_threshold_crossed, compute_surcharge
+
+
+def _basic_exemption(regime: str, age_bracket: str | None) -> float:
+    if regime == "new":
+        return 3_00_000.0
+    return float(old_slabs_for_age(age_bracket)[0][0])
+
+
+def _finalise(
+    *,
+    regime: str,
+    age_bracket: str | None,
+    gross_total_income: float,
+    total_deductions: float,
+    slab_tax_fn,
+    capital_gains: dict,
+    tds_paid: float,
+    advance_tax: float,
+    extra: dict | None = None,
+) -> dict:
+    """Shared tail of both regimes: rebate, surcharge, relief, cess."""
+    # Short-term gains outside section 111A -- property, debt funds, anything
+    # under section 50AA -- are ordinary income taxed at slab rates. They were
+    # extracted and then dropped, so the income never appeared in the return.
+    # They belong in gross total income, before Chapter VI-A, because unlike
+    # 111A/112A gains they ARE reduced by those deductions.
+    gross_total_income = gross_total_income + slab_taxed_gains(capital_gains or {})
+    taxable_income = max(0.0, gross_total_income - total_deductions)
+
+    # Chapter VI-A deductions cannot be set against gains charged under 111A or
+    # 112A, so the gains are never reduced by them -- only the slab income is.
+    # Any part of the basic exemption the slab income did not use may go
+    # against those gains, and capital_gains.py spends it on the dearest ones.
+    unused_exemption = max(
+        0.0, _basic_exemption(regime, age_bracket) - max(0.0, taxable_income)
+    )
+    cg = compute_total_capital_gains_tax(
+        capital_gains or {}, basic_exemption_available=unused_exemption
+    )
+    capital_gains_tax = cg["total_capital_gains_tax"]
+    special_income = cg["total_gains"]
+
+    tax_on_income = slab_tax_fn(taxable_income)
+
+    # Total income for rate and rebate purposes includes the gains.
+    total_income = taxable_income + special_income
+
+    tax_after_rebate = apply_rebate_87a(
+        tax_on_income, taxable_income, regime, total_income=total_income
+    )
+    rebate_87a = tax_on_income - tax_after_rebate
+
+    # Marginal relief needs the tax borne at exactly the threshold crossed.
+    # Holding the gains constant and dropping the slab income to the threshold
+    # is the standard comparison.
+    def tax_at(threshold: float) -> float:
+        slab_part = max(0.0, threshold - special_income)
+        return slab_tax_fn(slab_part) + capital_gains_tax
+
+    threshold, _previous = band_threshold_crossed(total_income, regime)
+    surcharge = compute_surcharge(
+        total_income=total_income,
+        tax_on_normal_income=tax_after_rebate,
+        tax_on_special_rate_income=capital_gains_tax,
+        regime=regime,
+        tax_at_threshold=tax_at(threshold) if threshold > 0 else None,
+    )
+
+    tax_before_cess = tax_after_rebate + capital_gains_tax + surcharge["surcharge"]
+    cess = tax_before_cess * CESS_RATE
+    total_tax_liability = tax_before_cess + cess
+
+    # n11 compares the two regimes without knowing which produced them, and the
+    # results page renders whichever the taxpayer picked, so both must carry the
+    # same keys. Anything a regime does not allow is reported as zero rather
+    # than omitted -- a missing key reads as a bug at the call site, while a
+    # zero correctly says "this regime grants none of it".
+    result = {
+        "hra_exemption": 0.0,
+        "standard_deduction": 0.0,
+        "professional_tax": 0.0,
+        "employer_nps": 0.0,
+        "chapter_via": {},
+        "gross_total_income": gross_total_income,
+        "total_deductions": total_deductions,
+        "taxable_income": taxable_income,
+        "tax_on_income": tax_on_income,
+        "rebate_87a": rebate_87a,
+        "tax_after_rebate": tax_after_rebate,
+        "capital_gains_tax": capital_gains_tax,
+        "capital_gains_dates_assumed": cg["dates_assumed"],
+        "section_112a_exemption_used": cg["section_112a_exemption_used"],
+        "indexation_option_used": cg["indexation_option_used"],
+        "surcharge_rate": surcharge["surcharge_rate"],
+        "surcharge_before_relief": surcharge["surcharge_before_relief"],
+        "marginal_relief": surcharge["marginal_relief"],
+        "surcharge": surcharge["surcharge"],
+        "cess": cess,
+        "total_tax_liability": total_tax_liability,
+        "tds_already_paid": tds_paid,
+        "advance_tax_paid": advance_tax,
+        "net_payable_or_refund": total_tax_liability - tds_paid - advance_tax,
+    }
+    if extra:
+        result.update(extra)
+    return result
 
 
 def compute_old_regime(
@@ -17,38 +154,52 @@ def compute_old_regime(
     deductions: dict,
     tds_paid: float,
     advance_tax: float = 0.0,
+    other_income: float = 0.0,
+    capital_gains: dict | None = None,
+    age_bracket: str | None = None,
+    employer_nps_contribution: float = 0.0,
+    government_employee: bool = False,
 ) -> dict:
     rent_paid_annual = (rent_paid_monthly or 0.0) * 12
-    hra_exemption = calculate_hra_exemption(basic_salary, hra_received, rent_paid_annual, rent_city_type)
-
-    gross_total_income = max(
-        0.0, gross_salary - hra_exemption - STANDARD_DEDUCTION_OLD - (professional_tax or 0.0)
+    hra_exemption = calculate_hra_exemption(
+        basic_salary, hra_received, rent_paid_annual, rent_city_type
     )
 
+    salary_after_exemptions = max(0.0, (gross_salary or 0.0) - hra_exemption)
+    standard_deduction = standard_deduction_allowed(
+        salary_after_exemptions, STANDARD_DEDUCTION_OLD
+    )
+    # Article 276(2) caps what a state may levy, so a larger figure is a
+    # misread payslip rather than a deductible amount.
+    prof_tax = min(max(0.0, professional_tax or 0.0), MAX_PROFESSIONAL_TAX)
+
+    salary_income = max(0.0, salary_after_exemptions - standard_deduction - prof_tax)
+    gross_total_income = salary_income + max(0.0, other_income or 0.0)
+
+    deductions = dict(deductions or {})
+    deductions["employer_nps_deductible"] = compute_80ccd_2(
+        employer_nps_contribution, gross_salary, "old", government_employee
+    )
     chapter_via = compute_chapter_via_deductions(deductions)
-    total_deductions = chapter_via["total"]
+    # Chapter VI-A can reduce income to nil but never below it.
+    total_deductions = min(chapter_via["total"], gross_total_income)
 
-    taxable_income = max(0.0, gross_total_income - total_deductions)
-
-    tax_on_income = calculate_old_regime_tax(taxable_income)
-    tax_after_rebate = apply_rebate_87a(tax_on_income, taxable_income, "old")
-    rebate_87a = tax_on_income - tax_after_rebate
-    cess = apply_cess(tax_after_rebate) - tax_after_rebate
-    total_tax_liability = tax_after_rebate + cess
-
-    return {
-        "gross_total_income": gross_total_income,
-        "total_deductions": total_deductions,
-        "taxable_income": taxable_income,
-        "tax_on_income": tax_on_income,
-        "rebate_87a": rebate_87a,
-        "tax_after_rebate": tax_after_rebate,
-        "cess": cess,
-        "total_tax_liability": total_tax_liability,
-        "tds_already_paid": tds_paid,
-        "advance_tax_paid": advance_tax,
-        "net_payable_or_refund": total_tax_liability - tds_paid - advance_tax,
-    }
+    return _finalise(
+        regime="old",
+        age_bracket=age_bracket,
+        gross_total_income=gross_total_income,
+        total_deductions=total_deductions,
+        slab_tax_fn=lambda income: calculate_old_regime_tax(income, age_bracket),
+        capital_gains=capital_gains or {},
+        tds_paid=tds_paid,
+        advance_tax=advance_tax,
+        extra={
+            "hra_exemption": hra_exemption,
+            "standard_deduction": standard_deduction,
+            "professional_tax": prof_tax,
+            "chapter_via": chapter_via,
+        },
+    )
 
 
 def compute_new_regime(
@@ -56,32 +207,42 @@ def compute_new_regime(
     professional_tax: float,
     tds_paid: float,
     advance_tax: float = 0.0,
+    other_income: float = 0.0,
+    capital_gains: dict | None = None,
+    age_bracket: str | None = None,
+    employer_nps_contribution: float = 0.0,
 ) -> dict:
-    # New regime (Section 115BAC) allows only the standard deduction from
-    # salary income -- professional tax (Sec 16(iii)) is not deductible here.
-    # The new regime's standard deduction is 75,000, not the old regime's
-    # 50,000: Finance (No. 2) Act 2024 raised it for this regime only.
-    gross_total_income = max(0.0, gross_salary - STANDARD_DEDUCTION_NEW)
-    total_deductions = float(STANDARD_DEDUCTION_NEW)
+    """Section 115BAC. No HRA exemption, no Chapter VI-A except 80CCD(2), and
+    professional tax under section 16(iii) is not deductible either.
 
-    taxable_income = gross_total_income
+    80CCD(2) is the one that was missing: the employer's NPS contribution is
+    deductible here up to 14% of salary for every employee from FY 2024-25,
+    government or not. Omitting it over-taxed anyone whose employer contributes.
 
-    tax_on_income = calculate_new_regime_tax(taxable_income)
-    tax_after_rebate = apply_rebate_87a(tax_on_income, taxable_income, "new")
-    rebate_87a = tax_on_income - tax_after_rebate
-    cess = apply_cess(tax_after_rebate) - tax_after_rebate
-    total_tax_liability = tax_after_rebate + cess
+    professional_tax is accepted so both regimes take the same arguments, and
+    deliberately ignored: section 115BAC(2) denies the section 16(iii)
+    deduction. Dropping the parameter would make the two call sites diverge and
+    invite someone to "fix" the asymmetry by deducting it here.
+    """
+    del professional_tax
+    standard_deduction = standard_deduction_allowed(gross_salary, STANDARD_DEDUCTION_NEW)
+    employer_nps = compute_80ccd_2(employer_nps_contribution, gross_salary, "new")
 
-    return {
-        "gross_total_income": gross_total_income,
-        "total_deductions": total_deductions,
-        "taxable_income": taxable_income,
-        "tax_on_income": tax_on_income,
-        "rebate_87a": rebate_87a,
-        "tax_after_rebate": tax_after_rebate,
-        "cess": cess,
-        "total_tax_liability": total_tax_liability,
-        "tds_already_paid": tds_paid,
-        "advance_tax_paid": advance_tax,
-        "net_payable_or_refund": total_tax_liability - tds_paid - advance_tax,
-    }
+    salary_income = max(0.0, (gross_salary or 0.0) - standard_deduction)
+    gross_total_income = salary_income + max(0.0, other_income or 0.0)
+    total_deductions = min(employer_nps, gross_total_income)
+
+    return _finalise(
+        regime="new",
+        age_bracket=age_bracket,
+        gross_total_income=gross_total_income,
+        total_deductions=total_deductions,
+        slab_tax_fn=calculate_new_regime_tax,
+        capital_gains=capital_gains or {},
+        tds_paid=tds_paid,
+        advance_tax=advance_tax,
+        extra={
+            "standard_deduction": standard_deduction,
+            "employer_nps": employer_nps,
+        },
+    )

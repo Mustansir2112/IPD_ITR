@@ -109,7 +109,10 @@ def _compute_gaps(state: ITRState) -> list[dict]:
     old_regime = state.get("old_regime") or {}
     taxable = _to_number(old_regime.get("taxable_income"))
 
-    marginal = get_marginal_rate_old(taxable)
+    # The marginal rate depends on the basic exemption, which depends on age:
+    # a super senior citizen's first 5 lakh is exempt, so the rate a deduction
+    # actually saves them differs from a younger taxpayer's on the same income.
+    marginal = get_marginal_rate_old(taxable, profile.get("age_bracket"))
     saving_factor = marginal * (1 + CESS_RATE)
 
     self_cap = (
@@ -180,7 +183,9 @@ def _rebate_cliff_opportunity(state: ITRState) -> dict | None:
         "maximum_allowed": float(REBATE_87A_OLD_INCOME_LIMIT),
         "gap": needed,
         "additional_tax_saved": round(liability, 2),
-        "marginal_rate": get_marginal_rate_old(taxable),
+        "marginal_rate": get_marginal_rate_old(
+            taxable, (state.get("deduction_profile") or {}).get("age_bracket")
+        ),
     }
 
 

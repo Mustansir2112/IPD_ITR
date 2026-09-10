@@ -35,6 +35,19 @@ export function SystemStatus() {
 
   if (!health || health.status === "ok") return null;
 
+  // A decommissioned model is a specific, fixable problem, and saying only
+  // "the reasoning service is unavailable" sends the reader to check their
+  // network or their key instead of their config.
+  const retired = health.retired_models ?? [];
+  if (retired.length > 0) {
+    return (
+      <Banner
+        title={`Groq no longer serves ${retired.join(" or ")}`}
+        detail="These models were decommissioned by the provider. Update GROQ_LARGE_MODEL and GROQ_FAST_MODEL in config.py to current models, then restart the backend. Your return can still be prepared without them, but deduction discovery and the written explanations will be reduced."
+      />
+    );
+  }
+
   const down: string[] = [];
   if (!health.ollama) down.push("the local document reader (Ollama)");
   if (!health.groq) down.push("the reasoning service (Groq)");

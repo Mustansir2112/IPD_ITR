@@ -1,12 +1,13 @@
 from graph.nodes._income import derive_advance_tax, derive_gross_salary, derive_tds
 from graph.state import ITRState
 from tax.business import compute_business_tax_new_regime, compute_business_tax_old_regime
-from tax.capital_gains import compute_total_capital_gains_tax
+from tax.capital_gains import normalise_capital_gains
 from tax.deductions import (
-    CESS_RATE,
+    MAX_PROFESSIONAL_TAX,
     PRESUMPTIVE_44AD_RATE_CASH,
     STANDARD_DEDUCTION_NEW,
     STANDARD_DEDUCTION_OLD,
+    standard_deduction_allowed,
 )
 
 _SCORER_KEYS = {"extraction_confidence", "field_flags", "plausibility_issues"}
@@ -24,22 +25,6 @@ def _num(value) -> float:
         except ValueError:
             return 0.0
     return 0.0
-
-
-def _apply_capital_gains(breakdown: dict, cg_tax: float) -> dict:
-    if cg_tax <= 0:
-        breakdown["capital_gains_tax"] = 0.0
-        return breakdown
-    cg_cess = cg_tax * CESS_RATE
-    breakdown["capital_gains_tax"] = cg_tax
-    breakdown["cess"] = breakdown["cess"] + cg_cess
-    breakdown["total_tax_liability"] = breakdown["total_tax_liability"] + cg_tax + cg_cess
-    breakdown["net_payable_or_refund"] = (
-        breakdown["total_tax_liability"]
-        - breakdown["tds_already_paid"]
-        - breakdown["advance_tax_paid"]
-    )
-    return breakdown
 
 
 def compute_business_tax(state: ITRState) -> dict:
@@ -99,8 +84,16 @@ def compute_business_tax(state: ITRState) -> dict:
 
     # Standard deduction is a salary deduction, so it only exists when there is
     # salary income, and its value differs between the regimes.
-    salary_old = max(0.0, salary_gross - STANDARD_DEDUCTION_OLD - professional_tax) if salary_gross > 0 else 0.0
-    salary_new = max(0.0, salary_gross - STANDARD_DEDUCTION_NEW) if salary_gross > 0 else 0.0
+    prof_tax = min(max(0.0, professional_tax), MAX_PROFESSIONAL_TAX)
+    salary_old = max(
+        0.0,
+        salary_gross
+        - standard_deduction_allowed(salary_gross, STANDARD_DEDUCTION_OLD)
+        - prof_tax,
+    )
+    salary_new = max(
+        0.0, salary_gross - standard_deduction_allowed(salary_gross, STANDARD_DEDUCTION_NEW)
+    )
 
     deductions = {
         "total_80c": _num(profile.get("total_80c")),
@@ -111,7 +104,14 @@ def compute_business_tax(state: ITRState) -> dict:
         "parents_senior_citizen": bool(profile.get("parents_senior_citizen")),
         "home_loan_interest": _num(profile.get("home_loan_interest")),
         "donations_80g": _num(profile.get("donations_80g")),
+        "savings_interest": _num(profile.get("savings_interest")),
+        "deposit_interest": _num(profile.get("deposit_interest")),
     }
+
+    capital_gains = normalise_capital_gains(state.get("capital_gains") or {})
+    age_bracket = profile.get("age_bracket") or (
+        "senior" if profile.get("self_senior_citizen") else "below_60"
+    )
 
     # Same 26AS-first, Form 16 fallback rule as the salaried track, plus any
     # non-salary TDS the business had deducted at source.
@@ -124,21 +124,16 @@ def compute_business_tax(state: ITRState) -> dict:
         deductions=deductions,
         tds_paid=tds_paid,
         advance_tax=advance_tax,
+        capital_gains=capital_gains,
+        age_bracket=age_bracket,
     )
     new_regime = compute_business_tax_new_regime(
         business_income=business_income + salary_new,
         tds_paid=tds_paid,
         advance_tax=advance_tax,
+        capital_gains=capital_gains,
+        age_bracket=age_bracket,
     )
-
-    capital_gains = {
-        k: _num(v)
-        for k, v in (state.get("capital_gains") or {}).items()
-        if k not in _SCORER_KEYS
-    }
-    cg_tax = compute_total_capital_gains_tax(capital_gains)["total_capital_gains_tax"]
-    old_regime = _apply_capital_gains(old_regime, cg_tax)
-    new_regime = _apply_capital_gains(new_regime, cg_tax)
 
     # ITR form for the business track is decided here rather than in
     # n05_select_form: that node only knows about ITR-1 and ITR-2, and the

@@ -33,9 +33,7 @@ export function PhaseTracker({
 
   return (
     <div>
-      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-500">
-        Progress
-      </h2>
+      <h2 className="eyebrow mb-3">Steps</h2>
 
       {/* Screen readers get the current step announced without the whole list
           being re-read every time a node completes. */}
@@ -52,19 +50,38 @@ export function PhaseTracker({
           const failed = isActive && hasError;
 
           return (
-            <li key={step.label} className="flex gap-2.5 py-1">
+            <li key={step.label} className="relative flex gap-3 py-1.5">
+              {/* The rail linking one step to the next. Drawn behind the
+                  markers so a completed run reads as a single line rather
+                  than thirteen unrelated ticks. */}
+              {index < STEPS.length - 1 && (
+                <span
+                  className={`absolute left-[0.6875rem] top-6 h-[calc(100%-0.5rem)] w-px ${
+                    done ? "bg-accent-200" : "bg-ink-200"
+                  }`}
+                  aria-hidden="true"
+                />
+              )}
               <span
-                className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center"
+                className={`relative z-10 mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition ${
+                  failed
+                    ? "border-payable-border bg-payable-bg"
+                    : done
+                      ? "border-accent-200 bg-accent-50"
+                      : isActive
+                        ? "border-ink-300 bg-white shadow-card"
+                        : "border-ink-200 bg-ink-50"
+                }`}
                 aria-hidden="true"
               >
                 {failed ? (
-                  <AlertCircle className="h-4 w-4 text-payable-text" />
+                  <AlertCircle className="h-3.5 w-3.5 text-payable-text" />
                 ) : done ? (
-                  <Check className="h-4 w-4 text-refund-text" />
+                  <Check className="h-3.5 w-3.5 text-accent-700" strokeWidth={3} />
                 ) : isActive ? (
                   <Spinner className="h-3.5 w-3.5" />
                 ) : (
-                  <span className="h-1.5 w-1.5 rounded-full bg-ink-200" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-ink-300" />
                 )}
               </span>
 
@@ -77,7 +94,7 @@ export function PhaseTracker({
                         ? "text-ink-500"
                         : isActive
                           ? "font-semibold text-ink-900"
-                          : "text-ink-300"
+                          : "text-ink-400"
                   }`}
                 >
                   {step.label}

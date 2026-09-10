@@ -21,28 +21,45 @@ function RegimeCard({
   onSelect?: () => void;
   readOnly: boolean;
 }) {
+  // The liability is the number the taxpayer is actually choosing between, so
+  // it is pulled out of the list and shown at display size. The supporting
+  // figures explain how it was reached and stay secondary.
   const rows: [string, number | undefined][] = [
     ["Taxable income", summary.taxable_income],
     ["Total deductions", summary.total_deductions],
-    ["Tax liability", summary.total_tax_liability],
   ];
 
   return (
     <div
-      className={`rounded-lg border p-4 transition-colors ${
-        selected ? "border-ink-700 bg-white ring-1 ring-ink-700" : "border-ink-200 bg-white"
+      className={`relative flex flex-col rounded-xl border p-5 transition ${
+        selected
+          ? "border-accent-500 bg-white shadow-lift ring-1 ring-accent-500"
+          : "border-ink-200 bg-white shadow-card hover:border-ink-300"
       }`}
     >
-      <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-ink-900">{regimeLabel(regime)}</h3>
-        {recommended && <Badge tone="refund">Recommended</Badge>}
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold tracking-tight text-ink-900">
+          {regimeLabel(regime)}
+        </h3>
+        {recommended && (
+          <Badge tone="accent" icon={<Sparkles className="h-3 w-3" />}>
+            Recommended
+          </Badge>
+        )}
       </div>
 
-      <dl className="space-y-1.5">
+      <p className="eyebrow mt-4">Tax liability</p>
+      <p className="tabular mt-0.5 text-[1.75rem] font-semibold leading-none tracking-tight text-ink-900">
+        {formatINR(summary.total_tax_liability)}
+      </p>
+
+      <dl className="mt-4 space-y-1.5 border-t border-ink-100 pt-3.5">
         {rows.map(([label, value]) => (
-          <div key={label} className="flex items-baseline justify-between">
+          <div key={label} className="flex items-baseline justify-between gap-3">
             <dt className="text-xs text-ink-500">{label}</dt>
-            <dd className="tabular text-sm text-ink-900">{formatINR(value)}</dd>
+            <dd className="tabular text-sm font-medium text-ink-800">
+              {formatINR(value)}
+            </dd>
           </div>
         ))}
       </dl>
@@ -51,9 +68,10 @@ function RegimeCard({
         <button
           type="button"
           onClick={onSelect}
-          className={`mt-4 w-full rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+          aria-pressed={selected}
+          className={`mt-5 w-full rounded-lg border px-3 py-2 text-xs font-semibold transition ${
             selected
-              ? "border-ink-700 bg-ink-700 text-white"
+              ? "border-accent-600 bg-accent-600 text-white"
               : "border-ink-200 text-ink-700 hover:border-ink-300 hover:bg-ink-50"
           }`}
         >
@@ -92,22 +110,27 @@ export function RegimeComparison({
 
   return (
     <div>
-      <div className="mb-4 flex gap-3 rounded-lg border border-refund-border bg-refund-bg px-4 py-3">
-        <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-refund-text" aria-hidden="true" />
+      <div className="mb-5 flex gap-3.5 rounded-xl border border-accent-200 bg-accent-50 px-4 py-3.5">
+        <span
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-100 text-accent-700"
+          aria-hidden="true"
+        >
+          <Sparkles className="h-4 w-4" />
+        </span>
         <div>
-          <p className="text-sm font-semibold text-refund-text">
+          <p className="text-sm font-semibold text-accent-700">
             We recommend the {regimeLabel(recommendedRegime)}
             {estimatedSaving && estimatedSaving > 0
               ? ` — you save ${formatINR(estimatedSaving)}`
               : ""}
           </p>
-          <p className="mt-1 text-xs leading-relaxed text-refund-text/90">
+          <p className="mt-1 text-xs leading-relaxed text-accent-700/90">
             {recommendationReason}
           </p>
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <RegimeCard
           regime="old"
           summary={oldSummary}
@@ -129,7 +152,7 @@ export function RegimeComparison({
       {!readOnly && onConfirm && (
         <>
           {selected !== recommendedRegime && (
-            <p className="mt-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-800">
               You are overriding the recommendation. Filing under the{" "}
               {regimeLabel(selected)} will cost you more tax than the{" "}
               {regimeLabel(recommendedRegime)}.
@@ -139,7 +162,7 @@ export function RegimeComparison({
             type="button"
             onClick={() => onConfirm(selected)}
             disabled={submitting}
-            className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-ink-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-ink-900 disabled:cursor-not-allowed disabled:bg-ink-300"
+            className="btn-primary mt-5 w-full py-3"
           >
             {submitting ? (
               <Spinner className="h-4 w-4 text-white" />

@@ -99,60 +99,56 @@ def compute_business_tax_old_regime(
     deductions: dict,
     tds_paid: float,
     advance_tax: float = 0.0,
+    capital_gains: dict | None = None,
+    age_bracket: str | None = None,
 ) -> dict:
-    gross_total_income = max(0.0, business_income or 0.0)
+    """Business income under the old regime.
 
-    chapter_via = compute_chapter_via_deductions(deductions)
-    total_deductions = chapter_via["total"]
+    Delegates to the salaried computation with no salary and the business
+    profit as other income. The two used to be separate copies of the same
+    slab-rebate-cess sequence, and the copy here silently missed every fix made
+    to the other one -- surcharge above 50 lakh, marginal relief, the age-based
+    exemption, and the rule that capital gains sit outside the slab base. A
+    business owner earning 68 lakh was paying no surcharge at all.
 
-    taxable_income = max(0.0, gross_total_income - total_deductions)
+    Salary, where a mixed taxpayer has any, is added by the caller net of the
+    section 16 deductions that apply to it, since those never attach to
+    business profit.
+    """
+    from tax.regimes import compute_old_regime
 
-    tax_on_income = calculate_old_regime_tax(taxable_income)
-    tax_after_rebate = apply_rebate_87a(tax_on_income, taxable_income, "old")
-    rebate_87a = tax_on_income - tax_after_rebate
-    cess = apply_cess(tax_after_rebate) - tax_after_rebate
-    total_tax_liability = tax_after_rebate + cess
-
-    return {
-        "gross_total_income": gross_total_income,
-        "total_deductions": total_deductions,
-        "taxable_income": taxable_income,
-        "tax_on_income": tax_on_income,
-        "rebate_87a": rebate_87a,
-        "tax_after_rebate": tax_after_rebate,
-        "cess": cess,
-        "total_tax_liability": total_tax_liability,
-        "tds_already_paid": tds_paid,
-        "advance_tax_paid": advance_tax,
-        "net_payable_or_refund": total_tax_liability - tds_paid - advance_tax,
-    }
+    return compute_old_regime(
+        gross_salary=0.0,
+        basic_salary=0.0,
+        hra_received=0.0,
+        rent_paid_monthly=0.0,
+        rent_city_type="non-metro",
+        professional_tax=0.0,
+        deductions=deductions,
+        tds_paid=tds_paid,
+        advance_tax=advance_tax,
+        other_income=max(0.0, business_income or 0.0),
+        capital_gains=capital_gains,
+        age_bracket=age_bracket,
+    )
 
 
 def compute_business_tax_new_regime(
     business_income: float,
     tds_paid: float,
     advance_tax: float = 0.0,
+    capital_gains: dict | None = None,
+    age_bracket: str | None = None,
 ) -> dict:
-    gross_total_income = max(0.0, business_income or 0.0)
-    total_deductions = 0.0
-    taxable_income = gross_total_income
+    """Business income under section 115BAC. No Chapter VI-A at all."""
+    from tax.regimes import compute_new_regime
 
-    tax_on_income = calculate_new_regime_tax(taxable_income)
-    tax_after_rebate = apply_rebate_87a(tax_on_income, taxable_income, "new")
-    rebate_87a = tax_on_income - tax_after_rebate
-    cess = apply_cess(tax_after_rebate) - tax_after_rebate
-    total_tax_liability = tax_after_rebate + cess
-
-    return {
-        "gross_total_income": gross_total_income,
-        "total_deductions": total_deductions,
-        "taxable_income": taxable_income,
-        "tax_on_income": tax_on_income,
-        "rebate_87a": rebate_87a,
-        "tax_after_rebate": tax_after_rebate,
-        "cess": cess,
-        "total_tax_liability": total_tax_liability,
-        "tds_already_paid": tds_paid,
-        "advance_tax_paid": advance_tax,
-        "net_payable_or_refund": total_tax_liability - tds_paid - advance_tax,
-    }
+    return compute_new_regime(
+        gross_salary=0.0,
+        professional_tax=0.0,
+        tds_paid=tds_paid,
+        advance_tax=advance_tax,
+        other_income=max(0.0, business_income or 0.0),
+        capital_gains=capital_gains,
+        age_bracket=age_bracket,
+    )

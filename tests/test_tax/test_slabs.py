@@ -63,9 +63,24 @@ class TestRebate87A:
         tax = calculate_new_regime_tax(7_00_000)
         assert apply_rebate_87a(tax, 7_00_000, "new") == 0.0
 
-    def test_new_regime_no_rebate_above_limit(self):
+    def test_new_regime_marginal_relief_just_above_the_limit(self):
+        """One rupee over 7,00,000 must not cost 20,000 in tax. Marginal relief
+        caps the liability at the amount by which income exceeds the threshold,
+        so a rupee of extra income costs a rupee of tax."""
         tax = calculate_new_regime_tax(7_00_001)
-        assert apply_rebate_87a(tax, 7_00_001, "new") == pytest.approx(tax)
+        assert apply_rebate_87a(tax, 7_00_001, "new") == pytest.approx(1)
+
+    def test_new_regime_marginal_relief_runs_out(self):
+        """Relief only bridges the step. By about 7,27,000 ordinary tax is the
+        smaller figure and is charged in full."""
+        tax = calculate_new_regime_tax(7_50_000)
+        assert apply_rebate_87a(tax, 7_50_000, "new") == pytest.approx(tax)
+
+    def test_old_regime_has_no_marginal_relief(self):
+        """The old regime's 5,00,000 rebate is a genuine cliff -- which is why
+        n10_optimize advises taxpayers sitting just above it."""
+        tax = calculate_old_regime_tax(5_00_001)
+        assert apply_rebate_87a(tax, 5_00_001, "old") == pytest.approx(tax)
 
     def test_unknown_regime_raises(self):
         with pytest.raises(ValueError):

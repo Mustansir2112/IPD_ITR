@@ -17,7 +17,9 @@ children's tuition fees, home loan principal.
 and whether the parents are aged 60 or above.
 4. Home loan interest paid during the year.
 5. NPS Tier 1 contributions they made themselves.
-6. Donations to charity, education loan interest, and savings account interest.
+6. Whether their EMPLOYER contributes to their NPS account, and how much. This is section 80CCD(2) and it is the only deduction that survives into the new regime, so it is worth asking even when everything else points to the new regime.
+7. Their age, but only if it might be 60 or above. The basic exemption rises from 2.5 lakh to 3 lakh at 60 and to 5 lakh at 80, and no document states it.
+8. Donations to charity, education loan interest, and savings account interest. For a taxpayer aged 60 or above, ask about fixed deposit interest too, since section 80TTB covers it and allows 50,000 rather than 10,000.
 
 Rules you must follow:
 - Do NOT ask about anything already listed in the KNOWN FINANCIAL DATA below. If \

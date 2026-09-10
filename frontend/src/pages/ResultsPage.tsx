@@ -71,7 +71,7 @@ export function ResultsPage() {
       <div className="flex min-h-screen flex-col">
         <Navbar />
         <main className="mx-auto flex w-full max-w-xl flex-1 items-center px-6">
-          <div className="w-full rounded-lg border border-payable-border bg-payable-bg p-6 text-center">
+          <div className="w-full rounded-xl border border-payable-border bg-payable-bg p-6 text-center shadow-lift">
             <p className="text-sm font-semibold text-payable-text">
               Your results could not be loaded
             </p>
@@ -79,7 +79,7 @@ export function ResultsPage() {
             <button
               type="button"
               onClick={() => navigate("/")}
-              className="mt-4 rounded-lg bg-ink-700 px-4 py-2 text-sm font-semibold text-white hover:bg-ink-900"
+              className="btn-primary mt-4"
             >
               Start a new filing
             </button>
@@ -118,9 +118,9 @@ export function ResultsPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar pan={results.user_pan} />
-      <main className="mx-auto w-full max-w-5xl flex-1 space-y-5 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 py-6 sm:px-6 sm:py-8">
         {isBlocked && (
-          <div className="flex gap-3 rounded-lg border border-payable-border bg-payable-bg px-4 py-3">
+          <div className="flex gap-3 rounded-xl border border-payable-border bg-payable-bg px-4 py-3.5 shadow-card">
             <AlertCircle
               className="mt-0.5 h-5 w-5 shrink-0 text-payable-text"
               aria-hidden="true"
@@ -145,60 +145,64 @@ export function ResultsPage() {
           </div>
         )}
 
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight text-ink-900">
-              {isBlocked ? "We could not complete your return" : "Your return is ready"}
-            </h1>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              {results.itr_form_type && <Badge tone="info">{results.itr_form_type}</Badge>}
-              <Badge>{regimeLabel(results.user_chosen_regime)}</Badge>
-              {results.taxpayer_type && (
-                <Badge>{titleCase(results.taxpayer_type)}</Badge>
-              )}
+        {/* The headline result, given the weight it deserves: this single
+            figure is what the taxpayer opened the page to see, and a bordered
+            box in the corner of a header row was not carrying it. */}
+        <section
+          className={`overflow-hidden rounded-xl border shadow-lift ${
+            position === "payable"
+              ? "border-payable-border bg-payable-bg"
+              : position === "refund"
+                ? "border-refund-border bg-refund-bg"
+                : "border-ink-200 bg-white"
+          }`}
+        >
+          <div className="flex flex-wrap items-end justify-between gap-6 px-5 py-5 sm:px-6 sm:py-6">
+            <div className="min-w-0">
+              <h1 className="text-xl font-semibold tracking-tight text-ink-900">
+                {isBlocked ? "We could not complete your return" : "Your return is ready"}
+              </h1>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {results.itr_form_type && (
+                  <Badge tone="info">{results.itr_form_type}</Badge>
+                )}
+                <Badge>{regimeLabel(results.user_chosen_regime)}</Badge>
+                {results.taxpayer_type && (
+                  <Badge>{titleCase(results.taxpayer_type)}</Badge>
+                )}
+              </div>
+            </div>
+
+            <div className="text-right">
+              <p
+                className={`eyebrow ${
+                  position === "payable"
+                    ? "text-payable-text"
+                    : position === "refund"
+                      ? "text-refund-text"
+                      : "text-ink-500"
+                }`}
+              >
+                {positionLabel(position)}
+              </p>
+              <p
+                className={`tabular mt-1 text-display font-semibold ${
+                  position === "payable"
+                    ? "text-payable-text"
+                    : position === "refund"
+                      ? "text-refund-text"
+                      : "text-ink-900"
+                }`}
+              >
+                {formatINR(headlineAmount)}
+              </p>
             </div>
           </div>
+        </section>
 
-          <div
-            className={`rounded-lg border px-5 py-3 text-right ${
-              position === "payable"
-                ? "border-payable-border bg-payable-bg"
-                : position === "refund"
-                  ? "border-refund-border bg-refund-bg"
-                  : "border-ink-200 bg-white"
-            }`}
-          >
-            <p
-              className={`text-xs font-medium ${
-                position === "payable"
-                  ? "text-payable-text"
-                  : position === "refund"
-                    ? "text-refund-text"
-                    : "text-ink-500"
-              }`}
-            >
-              {positionLabel(position)}
-            </p>
-            <p
-              className={`tabular text-2xl font-semibold ${
-                position === "payable"
-                  ? "text-payable-text"
-                  : position === "refund"
-                    ? "text-refund-text"
-                    : "text-ink-900"
-              }`}
-            >
-              {formatINR(headlineAmount)}
-            </p>
-          </div>
-        </div>
-
-        {sessionId && (
-          <Card title="Download your documents">
-            <DownloadButtons sessionId={sessionId} />
-          </Card>
-        )}
-
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
+          {/* Main column: the figures and the reasoning behind them. */}
+          <div className="space-y-5">
         {breakdown && (
           <Card
             title="Tax computation"
@@ -227,21 +231,36 @@ export function ResultsPage() {
             accepted={results.user_accepted_suggestions}
           />
         </Card>
+          </div>
 
-        <Card title="Validation checks">
-          <ValidationFlags flags={results.validation_flags} />
-        </Card>
+          {/* Sidebar: what to do next, and the evidence. Sticky so the
+              downloads stay reachable while the taxpayer reads the figures. */}
+          <div className="space-y-5 lg:sticky lg:top-20">
+            {sessionId && (
+              <Card title="Download your documents" emphasis>
+                <DownloadButtons sessionId={sessionId} />
+              </Card>
+            )}
 
-        <Card title="How this was worked out" subtitle="Every decision, in order">
-          <ol className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
-            {results.audit_trail.map((entry, index) => (
-              <li key={index} className="flex gap-2 text-xs leading-relaxed text-ink-700">
-                <span className="tabular shrink-0 text-ink-300">{index + 1}</span>
-                {entry}
-              </li>
-            ))}
-          </ol>
-        </Card>
+            <Card title="Validation checks">
+              <ValidationFlags flags={results.validation_flags} />
+            </Card>
+
+            <Card title="How this was worked out" subtitle="Every decision, in order">
+              <ol className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+                {results.audit_trail.map((entry, index) => (
+                  <li
+                    key={index}
+                    className="flex gap-2 text-xs leading-relaxed text-ink-700"
+                  >
+                    <span className="tabular shrink-0 text-ink-400">{index + 1}</span>
+                    {entry}
+                  </li>
+                ))}
+              </ol>
+            </Card>
+          </div>
+        </div>
       </main>
       <Footer />
     </div>

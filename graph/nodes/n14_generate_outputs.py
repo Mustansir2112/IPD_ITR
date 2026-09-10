@@ -60,6 +60,7 @@ def _facts(state: ITRState) -> str:
         f"Taxable income: {_rupees(breakdown.get('taxable_income'))}",
         f"Tax before rebate: {_rupees(breakdown.get('tax_on_income'))}",
         f"Section 87A rebate: {_rupees(breakdown.get('rebate_87a'))}",
+        f"Surcharge: {_rupees(breakdown.get('surcharge'))}",
         f"Health and education cess: {_rupees(breakdown.get('cess'))}",
         f"Total tax liability: {_rupees(breakdown.get('total_tax_liability'))}",
         f"TDS already paid: {_rupees(breakdown.get('tds_already_paid'))}",
@@ -169,7 +170,12 @@ def _build_pdf(path: Path, state: ITRState, explanation: str) -> None:
         ["Gross total income", _rupees(breakdown.get("gross_total_income"))],
         ["Total deductions", "(" + _rupees(breakdown.get("total_deductions")) + ")"],
         ["Taxable income", _rupees(breakdown.get("taxable_income"))],
-    ]))
+    ] + ([
+        ["Surcharge at {:.0%}".format(breakdown.get("surcharge_rate") or 0),
+         _rupees(breakdown.get("surcharge_before_relief"))],
+    ] if (breakdown.get("surcharge_before_relief") or 0) > 0 else []) + ([
+        ["Less: marginal relief", "(" + _rupees(breakdown.get("marginal_relief")) + ")"],
+    ] if (breakdown.get("marginal_relief") or 0) > 0 else [])))
     story.append(Spacer(1, 10))
     story.append(Paragraph("Deductions claimed", h2))
     story.append(table([
@@ -196,6 +202,7 @@ def _build_pdf(path: Path, state: ITRState, explanation: str) -> None:
         ["Taxable income", _rupees(old_regime.get("taxable_income")), _rupees(new_regime.get("taxable_income"))],
         ["Tax on income", _rupees(old_regime.get("tax_on_income")), _rupees(new_regime.get("tax_on_income"))],
         ["Section 87A rebate", _rupees(old_regime.get("rebate_87a")), _rupees(new_regime.get("rebate_87a"))],
+        ["Surcharge", _rupees(old_regime.get("surcharge")), _rupees(new_regime.get("surcharge"))],
         ["Cess", _rupees(old_regime.get("cess")), _rupees(new_regime.get("cess"))],
         ["Total tax liability", _rupees(old_regime.get("total_tax_liability")), _rupees(new_regime.get("total_tax_liability"))],
     ], widths=(70 * mm, 45 * mm, 45 * mm)))

@@ -109,18 +109,23 @@ export function ProcessingPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
-      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-[260px_1fr]">
+      <main className="mx-auto grid w-full max-w-6xl flex-1 items-start gap-6 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-[17rem_1fr]">
         {/* On a phone the grid collapses to one column, and a thirteen-step
             list above the question would push what the user must answer below
             the fold. So the bar alone leads on small screens and the full step
             list is desktop-only. */}
-        <div className="lg:hidden">
+        <div className="surface p-4 lg:hidden">
           <ProgressBar percent={percent} />
         </div>
 
-        <aside className="hidden space-y-5 lg:block">
-          <ProgressBar percent={percent} />
-          <PhaseTracker percent={percent} hasError={errors.length > 0} />
+        <aside className="hidden lg:block">
+          {/* Sticky: the run takes minutes, and the step list is the only
+              reassurance that anything is still happening while the taxpayer
+              scrolls the audit log. */}
+          <div className="surface space-y-5 p-4 lg:sticky lg:top-20">
+            <ProgressBar percent={percent} />
+            <PhaseTracker percent={percent} hasError={errors.length > 0} />
+          </div>
         </aside>
 
         <section className="min-w-0 space-y-5">

@@ -41,15 +41,24 @@ export function DropZone({
   return (
     <div
       {...getRootProps()}
-      className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors ${
+      className={`group flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-12 text-center transition ${
         isDragActive
-          ? "border-ink-500 bg-ink-100"
-          : "border-ink-200 bg-ink-50 hover:border-ink-300"
+          ? "border-accent-500 bg-accent-50"
+          : "border-ink-300 bg-ink-50/70 hover:border-accent-400 hover:bg-accent-50/40"
       } ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
     >
       <input {...getInputProps()} />
-      <UploadCloud className="h-7 w-7 text-ink-500" aria-hidden="true" />
-      <p className="mt-3 text-sm font-medium text-ink-900">
+      <span
+        className={`flex h-12 w-12 items-center justify-center rounded-full transition ${
+          isDragActive
+            ? "bg-accent-100 text-accent-700"
+            : "bg-white text-ink-500 shadow-card group-hover:text-accent-600"
+        }`}
+        aria-hidden="true"
+      >
+        <UploadCloud className="h-5 w-5" />
+      </span>
+      <p className="mt-3.5 text-sm font-semibold text-ink-900">
         {isDragActive ? "Drop your documents here" : "Drag documents here, or click to browse"}
       </p>
       <p className="mt-1 text-xs text-ink-500">

@@ -130,7 +130,14 @@ class TestStandardDeduction:
     def test_new_regime_uses_75000(self):
         result = compute_new_regime(gross_salary=10_00_000, professional_tax=0, tds_paid=0)
         assert result["gross_total_income"] == pytest.approx(9_25_000)
-        assert result["total_deductions"] == pytest.approx(75_000)
+        # The standard deduction is a section 16 deduction from salary, so it
+        # is already inside gross_total_income and is reported on its own line.
+        # total_deductions now means Chapter VI-A alone, in both regimes, so
+        # that taxable_income == gross_total_income - total_deductions holds
+        # either way. It used to mean one thing under old and another under new.
+        assert result["standard_deduction"] == pytest.approx(75_000)
+        assert result["total_deductions"] == pytest.approx(0)
+        assert result["taxable_income"] == pytest.approx(9_25_000)
 
     def test_the_two_regimes_do_not_share_one_value(self):
         old = compute_old_regime(

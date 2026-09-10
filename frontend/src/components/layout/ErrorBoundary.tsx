@@ -23,7 +23,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
     return (
       <div className="flex min-h-screen items-center justify-center bg-ink-50 px-6">
-        <div className="max-w-md rounded-lg border border-payable-border bg-white p-6 text-center shadow-sm">
+        <div className="max-w-md rounded-xl border border-payable-border bg-white p-6 text-center shadow-lift">
           <h1 className="text-lg font-semibold text-ink-900">Something went wrong</h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-500">
             The page could not be displayed. Your session is saved on the server,
@@ -36,7 +36,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="flex-1 rounded-lg bg-ink-700 px-4 py-2 text-sm font-semibold text-white hover:bg-ink-900"
+              className="btn-primary flex-1"
             >
               Reload the page
             </button>

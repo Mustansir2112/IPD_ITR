@@ -40,7 +40,7 @@ export function DiscoveryChat({
   return (
     <div className="flex flex-col">
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-ink-900">
+        <h2 className="text-sm font-semibold tracking-tight text-ink-900">
           A few questions about your deductions
         </h2>
         <span className="tabular text-xs text-ink-500">
@@ -48,18 +48,20 @@ export function DiscoveryChat({
         </span>
       </div>
 
-      <div className="max-h-64 space-y-3 overflow-y-auto pr-1">
+      <div className="max-h-64 space-y-3.5 overflow-y-auto pr-1">
         {history.map((turn, index) => (
-          <div key={index} className="space-y-1.5">
-            <p className="text-sm text-ink-700">{turn.question}</p>
-            <p className="ml-auto w-fit max-w-[80%] rounded-lg bg-ink-100 px-3 py-1.5 text-sm text-ink-900">
+          <div key={index} className="space-y-2">
+            <p className="w-fit max-w-[85%] rounded-xl rounded-tl-sm border border-ink-200 bg-white px-3.5 py-2 text-sm leading-relaxed text-ink-700 shadow-card">
+              {turn.question}
+            </p>
+            <p className="ml-auto w-fit max-w-[85%] rounded-xl rounded-tr-sm bg-ink-700 px-3.5 py-2 text-sm leading-relaxed text-white">
               {turn.answer}
             </p>
           </div>
         ))}
       </div>
 
-      <div className="mt-4 rounded-lg border border-ink-200 bg-ink-50 px-4 py-3">
+      <div className="mt-4 rounded-xl border border-accent-200 bg-accent-50 px-4 py-3.5">
         <p className="text-sm font-medium leading-relaxed text-ink-900">
           {interrupt.question}
         </p>
@@ -76,12 +78,12 @@ export function DiscoveryChat({
           aria-label={`Your answer to: ${interrupt.question}`}
           autoComplete="off"
           placeholder="Type your answer, or say you have none"
-          className="flex-1 rounded-lg border border-ink-200 px-3 py-2 text-sm text-ink-900 outline-none placeholder:text-ink-300 focus:border-ink-500 disabled:bg-ink-50"
+          className="flex-1 rounded-lg border border-ink-200 bg-white px-3.5 py-2.5 text-sm text-ink-900 shadow-card outline-none transition placeholder:text-ink-400 focus:border-accent-400 disabled:bg-ink-50"
         />
         <button
           type="submit"
           disabled={!draft.trim() || submitting}
-          className="flex items-center gap-1.5 rounded-lg bg-ink-700 px-4 py-2 text-sm font-semibold text-white hover:bg-ink-900 disabled:cursor-not-allowed disabled:bg-ink-300"
+          className="btn-primary px-4 py-2.5"
         >
           {submitting ? (
             <Spinner className="h-4 w-4 text-white" />

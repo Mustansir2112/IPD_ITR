@@ -33,6 +33,11 @@ export interface TaxBreakdown {
   tds_already_paid: number;
   advance_tax_paid: number;
   capital_gains_tax?: number;
+  standard_deduction?: number;
+  surcharge?: number;
+  surcharge_rate?: number;
+  surcharge_before_relief?: number;
+  marginal_relief?: number;
   /** Positive means tax is owed, negative means a refund is due. */
   net_payable_or_refund: number;
 }
@@ -134,4 +139,7 @@ export interface HealthResponse {
   gemini: boolean;
   ollama: boolean;
   models: string[];
+  groq_models: string[];
+  /** Configured Groq models the platform no longer serves. */
+  retired_models: string[];
 }

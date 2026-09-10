@@ -81,7 +81,7 @@ export function ConfidenceConfirm({
               onChange={(e) =>
                 setValues((current) => ({ ...current, [field]: e.target.value }))
               }
-              className="tabular w-40 rounded-lg border border-ink-200 px-3 py-1.5 text-sm outline-none placeholder:text-ink-300 focus:border-ink-500"
+              className="tabular w-40 rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-sm shadow-card outline-none transition placeholder:text-ink-400 focus:border-accent-400"
             />
           </li>
         ))}
@@ -90,7 +90,7 @@ export function ConfidenceConfirm({
       <button
         type="submit"
         disabled={submitting}
-        className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-ink-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-ink-900 disabled:cursor-not-allowed disabled:bg-ink-300"
+        className="btn-primary mt-5 w-full py-3"
       >
         {submitting && <Spinner className="h-4 w-4 text-white" />}
         Confirm and continue

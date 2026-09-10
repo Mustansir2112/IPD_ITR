@@ -5,6 +5,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from agents.models import groq_large, invoke_with_retry, response_text
 from graph.state import ITRState
 from tax.hra import calculate_hra_exemption, is_metro
+from tax.slabs import AGE_BRACKETS
 
 PROFILE_FIELDS = {
     "total_80c": 0.0,
@@ -21,6 +22,16 @@ PROFILE_FIELDS = {
     "donations_80g": 0.0,
     "education_loan_interest": 0.0,
     "savings_interest": 0.0,
+    "deposit_interest": 0.0,
+    # The old regime's basic exemption is 2.5L below 60, 3L at 60-79 and 5L at
+    # 80+. A single senior/not-senior boolean cannot express the third case, so
+    # a super senior citizen was taxed on 2.5 lakh that is exempt for them.
+    "age_bracket": "below_60",
+    # Section 80CCD(2): deductible in BOTH regimes, and the only Chapter VI-A
+    # deduction the new regime allows. The ceiling is 14% of salary in the new
+    # regime, and 10% in the old unless the employer is a government body.
+    "employer_nps_contribution": 0.0,
+    "government_employee": False,
 }
 
 EXTRACTION_PROMPT = """You are converting a tax deduction interview into structured data \
@@ -47,11 +58,18 @@ Return ONLY a JSON object with exactly these keys and no others:
   "home_loan_principal": number,
   "donations_80g": number,
   "education_loan_interest": number,
-  "savings_interest": number
+  "savings_interest": number,     // interest earned on savings bank accounts
+  "deposit_interest": number,     // fixed/recurring deposit interest, senior citizens only
+  "age_bracket": "below_60" or "senior" or "super_senior",
+                                  // "senior" is 60 to 79, "super_senior" is 80 and above
+  "employer_nps_contribution": number,  // what the EMPLOYER put into NPS, not the taxpayer
+  "government_employee": boolean  // true only for a central or state government employer
 }}
 
 Rules:
 - Use 0 for any amount the user did not mention. Never guess or infer a figure.
+- age_bracket is "below_60" unless the user actually stated their age or said they
+  are a senior citizen. If they said senior citizen without an age, use "senior".
 - Convert words to numbers: "twenty thousand" becomes 20000, "1.5 lakh" becomes 150000.
 - If the user gave an annual rent figure, divide by 12 for rent_paid_monthly.
 - Output raw JSON only. No markdown fences, no commentary.
@@ -137,6 +155,20 @@ def build_deduction_profile(state: ITRState) -> dict:
         audit.append(f"n07_build_profile: LLM call failed ({type(e).__name__}), using defaults")
 
     profile = {k: _coerce(raw.get(k), default) for k, default in PROFILE_FIELDS.items()}
+
+    # age_bracket picks the old regime's basic exemption, so an unrecognised
+    # value must not reach the tax engine. It and self_senior_citizen are two
+    # views of one fact and the model can return them disagreeing, so they are
+    # reconciled here: whichever says "older" wins, since a taxpayer only ever
+    # mentions their age at all when it earns them something.
+    bracket = str(profile.get("age_bracket") or "").strip().lower()
+    if bracket not in AGE_BRACKETS:
+        bracket = "below_60"
+    if profile.get("self_senior_citizen") and bracket == "below_60":
+        bracket = "senior"
+    if bracket in ("senior", "super_senior"):
+        profile["self_senior_citizen"] = True
+    profile["age_bracket"] = bracket
 
     # City type is derived here rather than trusted from the LLM -- whether a
     # city counts as metro decides between the 50% and 40% HRA limit, and only

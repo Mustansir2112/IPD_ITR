@@ -108,6 +108,12 @@ class HealthResponse(BaseModel):
     gemini: bool
     ollama: bool
     models: list[str] = Field(default_factory=list)
+    # Names the Groq models actually being requested, and any that the platform
+    # no longer serves. Providers retire models on a published schedule, and a
+    # health check that only proved a key was present reported "ok" while every
+    # cloud call in the graph came back 404 model_not_found.
+    groq_models: list[str] = Field(default_factory=list)
+    retired_models: list[str] = Field(default_factory=list)
 
 
 def percent_for(phase: str, fallback: int = 0) -> int:
