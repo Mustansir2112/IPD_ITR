@@ -1,4 +1,9 @@
-from graph.nodes._income import derive_advance_tax, derive_gross_salary, derive_tds
+from graph.nodes._income import (
+    derive_advance_tax,
+    derive_gross_salary,
+    derive_other_income,
+    derive_tds,
+)
 from graph.state import ITRState
 from tax.business import compute_business_tax_new_regime, compute_business_tax_old_regime
 from tax.capital_gains import normalise_capital_gains
@@ -119,8 +124,10 @@ def compute_business_tax(state: ITRState) -> dict:
     tds_paid += _num(form26as.get("total_tds_non_salary"))
     advance_tax = derive_advance_tax(state)
 
+    other_income = derive_other_income(profile)
+
     old_regime = compute_business_tax_old_regime(
-        business_income=business_income + salary_old,
+        business_income=business_income + salary_old + other_income,
         deductions=deductions,
         tds_paid=tds_paid,
         advance_tax=advance_tax,
@@ -128,12 +135,24 @@ def compute_business_tax(state: ITRState) -> dict:
         age_bracket=age_bracket,
     )
     new_regime = compute_business_tax_new_regime(
-        business_income=business_income + salary_new,
+        business_income=business_income + salary_new + other_income,
         tds_paid=tds_paid,
         advance_tax=advance_tax,
         capital_gains=capital_gains,
         age_bracket=age_bracket,
     )
+
+    # Report the section 16(ia) deduction actually applied to the salary half.
+    # It is subtracted above, before the regime is called, so the regime has no
+    # way to know it happened and reported nil -- which the results page and
+    # the summary PDF then showed to a taxpayer who had in fact received it.
+    old_regime["standard_deduction"] = standard_deduction_allowed(
+        salary_gross, STANDARD_DEDUCTION_OLD
+    )
+    new_regime["standard_deduction"] = standard_deduction_allowed(
+        salary_gross, STANDARD_DEDUCTION_NEW
+    )
+    old_regime["professional_tax"] = prof_tax
 
     # ITR form for the business track is decided here rather than in
     # n05_select_form: that node only knows about ITR-1 and ITR-2, and the
@@ -169,7 +188,12 @@ def compute_business_tax(state: ITRState) -> dict:
     )
 
     flags = list(state.get("validation_flags") or [])
-    if business_income <= 0 and salary_gross <= 0:
+    # Test whether income was FOUND, not whether it came out positive. A
+    # declared loss is complete information and its return is perfectly
+    # filable -- that is how the loss gets carried forward -- but it lands on
+    # business_income == 0 just like a document we could not read, so testing
+    # the figure told a loss-making business their return was unfilable.
+    if basis == "unknown" and salary_gross <= 0:
         # Producing a confident-looking nil return here is the failure mode
         # that started this: the taxpayer sees zeroes and no explanation.
         flags.append({
@@ -182,6 +206,19 @@ def compute_business_tax(state: ITRState) -> dict:
             "severity": "error",
         })
         audit.append("nb04_compute_business: no income determined, return flagged unfilable")
+    elif business_income <= 0 and salary_gross <= 0:
+        # A real loss. Worth saying out loud, because nil tax on a nil income
+        # looks identical to a failed extraction unless we explain it.
+        flags.append({
+            "field": "business_income",
+            "issue": (
+                f"Your business declared a loss, so business income is nil and no "
+                f"tax is payable on it. File this return to carry the loss forward "
+                f"against future business profits."
+            ),
+            "severity": "info",
+        })
+        audit.append("nb04_compute_business: declared loss, return is filable with nil income")
     elif basis.startswith("estimated"):
         flags.append({
             "field": "business_income",

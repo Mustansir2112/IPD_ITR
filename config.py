@@ -60,11 +60,12 @@ class Settings(BaseSettings):
     PRESUMPTIVE_44ADA_RATE: float = 0.50
 
     # ============================================================================
-    # Tax constants -- FY 2024-25 / AY 2025-26
+    # Tax constants -- FY 2026-27 / AY 2026-27
     # ============================================================================
 
     # Standard deduction u/s 16(ia), salary income only.
-    # Finance (No. 2) Act 2024 raised this to 75,000 for the NEW regime only;
+    # Finance (No. 2) Act 2024 raised this to 75,000 for the NEW regime only and
+    # Finance Act 2025 left both figures alone;
     # the old regime stays at 50,000. They are not the same value -- using
     # 75,000 for both under-taxes every old-regime computation.
     STANDARD_DEDUCTION_OLD: int = 50_000
@@ -89,25 +90,27 @@ class Settings(BaseSettings):
     # Section 87A rebate
     REBATE_87A_OLD_INCOME_LIMIT: int = 5_00_000
     REBATE_87A_OLD_MAX: int = 12_500
-    REBATE_87A_NEW_INCOME_LIMIT: int = 7_00_000
-    REBATE_87A_NEW_MAX: int = 25_000
+    REBATE_87A_NEW_INCOME_LIMIT: int = 12_00_000
+    REBATE_87A_NEW_MAX: int = 60_000
 
     # Cess
     CESS_RATE: float = 0.04
 
-    # Old regime slab boundaries FY 2024-25
+    # Old regime slab boundaries FY 2026-27 -- unchanged by Finance Act 2025
     OLD_SLAB_1_LIMIT: int = 2_50_000    # 0 - 2.5L: nil
     OLD_SLAB_2_LIMIT: int = 5_00_000    # 2.5 - 5L: 5%
     OLD_SLAB_3_LIMIT: int = 10_00_000   # 5 - 10L: 20%
     # 10L+: 30%
 
-    # New regime slab boundaries FY 2024-25 (Section 115BAC)
-    NEW_SLAB_1_LIMIT: int = 3_00_000    # 0 - 3L: nil
-    NEW_SLAB_2_LIMIT: int = 7_00_000    # 3 - 7L: 5%
-    NEW_SLAB_3_LIMIT: int = 10_00_000   # 7 - 10L: 10%
-    NEW_SLAB_4_LIMIT: int = 12_00_000   # 10 - 12L: 15%
-    NEW_SLAB_5_LIMIT: int = 15_00_000   # 12 - 15L: 20%
-    # 15L+: 30%
+    # New regime slab boundaries FY 2026-27 (Section 115BAC), rebuilt by
+    # Finance Act 2025: seven bands, and a 25% band that did not exist before.
+    NEW_SLAB_1_LIMIT: int = 4_00_000    # 0 - 4L: nil
+    NEW_SLAB_2_LIMIT: int = 8_00_000    # 4 - 8L: 5%
+    NEW_SLAB_3_LIMIT: int = 12_00_000   # 8 - 12L: 10%
+    NEW_SLAB_4_LIMIT: int = 16_00_000   # 12 - 16L: 15%
+    NEW_SLAB_5_LIMIT: int = 20_00_000   # 16 - 20L: 20%
+    NEW_SLAB_6_LIMIT: int = 24_00_000   # 20 - 24L: 25%
+    # 24L+: 30%
 
 
 settings = Settings()

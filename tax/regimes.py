@@ -1,4 +1,4 @@
-"""Full regime computations. FY 2024-25 / AY 2025-26.
+"""Full regime computations. FY 2025-26 / AY 2026-27.
 
 The order below is the order the Act prescribes, and it matters:
 
@@ -30,6 +30,7 @@ from tax.deductions import (
 from tax.hra import calculate_hra_exemption
 from tax.slabs import (
     CESS_RATE,
+    NEW_SLABS,
     apply_rebate_87a,
     calculate_new_regime_tax,
     calculate_old_regime_tax,
@@ -39,9 +40,15 @@ from tax.surcharge import band_threshold_crossed, compute_surcharge
 
 
 def _basic_exemption(regime: str, age_bracket: str | None) -> float:
-    if regime == "new":
-        return 3_00_000.0
-    return float(old_slabs_for_age(age_bracket)[0][0])
+    """Read off the slab tables rather than restated as a literal.
+
+    This was hardcoded to 3,00,000, so when Finance Act 2025 moved the new
+    regime's exemption to 4,00,000 the slab table changed and this did not --
+    silently narrowing the shortfall a resident may set against capital gains.
+    Deriving it from the first nil band means the two cannot disagree again.
+    """
+    table = NEW_SLABS if regime == "new" else old_slabs_for_age(age_bracket)
+    return float(table[0][0])
 
 
 def _finalise(
@@ -216,7 +223,7 @@ def compute_new_regime(
     professional tax under section 16(iii) is not deductible either.
 
     80CCD(2) is the one that was missing: the employer's NPS contribution is
-    deductible here up to 14% of salary for every employee from FY 2024-25,
+    deductible here up to 14% of salary for every employee from FY 2025-26,
     government or not. Omitting it over-taxed anyone whose employer contributes.
 
     professional_tax is accepted so both regimes take the same arguments, and

@@ -9,8 +9,8 @@ class ITRState(TypedDict):
 
     # -- Session --------------------------------------------------------------
     session_id: str
-    assessment_year: str                       # "2025-26"
-    financial_year: str                        # "2024-25"
+    assessment_year: str                       # "2026-27"
+    financial_year: str                        # "2025-26"
     uploaded_file_paths: List[str]
 
     # -- Identity ---------------------------------------------------------------
@@ -97,8 +97,8 @@ class ITRState(TypedDict):
 def make_initial_state(session_id: str, uploaded_file_paths: List[str]) -> dict:
     return {
         "session_id":                    session_id,
-        "assessment_year":               "2025-26",
-        "financial_year":                "2024-25",
+        "assessment_year":               "2026-27",
+        "financial_year":                "2025-26",
         "uploaded_file_paths":           uploaded_file_paths,
         "user_pan":                      None,
         "identity_verified":             False,

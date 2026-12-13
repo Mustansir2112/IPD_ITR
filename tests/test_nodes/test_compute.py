@@ -81,11 +81,14 @@ class TestScenarioNumbers:
         assert result["taxable_income"] == pytest.approx(7_25_000)
         assert result["standard_deduction"] == pytest.approx(75_000)
 
-    def test_old_regime_wins_for_this_taxpayer(self):
+    def test_the_new_regime_wins_for_this_taxpayer(self):
+        """Reversed by Finance Act 2025: this 8,00,000 salary now falls under
+        the new regime's 12,00,000 rebate ceiling and pays nothing, which the
+        old regime's deductions cannot beat."""
         result = compute_taxes(build_state())
         assert (
-            result["old_regime"]["total_tax_liability"]
-            < result["new_regime"]["total_tax_liability"]
+            result["new_regime"]["total_tax_liability"]
+            < result["old_regime"]["total_tax_liability"]
         )
 
 

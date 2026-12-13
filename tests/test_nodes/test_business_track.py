@@ -180,7 +180,7 @@ class TestKeywordFallbackClassifier:
 TURNOVER_REPORT_TEXT = """BUSINESS TURNOVER REPORT
 Entity: Verdant Traders
 GSTIN: 27AAAAA0000A1Z5
-Month (FY 2024-25) Revenue Expenses
+Month (FY 2025-26) Revenue Expenses
 Apr 779,000 457,382
 Mar 392,000 259,393
 TOTAL 6,842,000 4,739,299"""
@@ -321,3 +321,42 @@ class TestNetProfitDerivedFromReceiptsAndExpenses:
             "gross_receipts": 40_00_000, "total_expenses": 45_00_000,
         })
         assert result["net_profit"] == pytest.approx(-5_00_000)
+
+
+class TestALossMakingReturnIsFilable:
+    """A declared loss is complete information, not missing information. It
+    lands on business_income == 0 exactly like a document we could not read,
+    so testing the figure rather than its provenance told a loss-making
+    business their return could not be filed -- when filing is precisely how
+    the loss gets carried forward."""
+
+    def test_a_loss_is_not_a_blocking_error(self):
+        result = compute_business_tax(business_state(
+            gross_receipts=40_00_000, presumptive_eligible=False, net_profit=-5_00_000,
+        ))
+        blocking = [f for f in result["validation_flags"] if f["severity"] == "error"]
+        assert not blocking
+
+    def test_a_loss_is_explained_rather_than_left_silent(self):
+        """Nil tax on nil income looks identical to a failed extraction."""
+        result = compute_business_tax(business_state(
+            gross_receipts=40_00_000, presumptive_eligible=False, net_profit=-5_00_000,
+        ))
+        issues = " ".join(f["issue"] for f in result["validation_flags"])
+        assert "loss" in issues.lower()
+        assert "carry" in issues.lower()
+
+    def test_genuinely_missing_data_is_still_blocking(self):
+        """The fix must not weaken the case it was guarding."""
+        result = compute_business_tax(business_state())
+        blocking = [f for f in result["validation_flags"] if f["severity"] == "error"]
+        assert blocking
+
+    def test_a_loss_alongside_salary_is_not_flagged_at_all(self):
+        result = compute_business_tax(business_state(
+            taxpayer_type="mixed", gross_receipts=40_00_000,
+            presumptive_eligible=False, net_profit=-5_00_000,
+            form16_partb={"gross_salary": 8_00_000},
+        ))
+        blocking = [f for f in result["validation_flags"] if f["severity"] == "error"]
+        assert not blocking

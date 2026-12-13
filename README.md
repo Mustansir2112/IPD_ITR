@@ -1,7 +1,7 @@
 # ITR Agent
 
-An agentic AI system that prepares an Indian Income Tax Return for **FY 2024-25
-(AY 2025-26)**. Upload your tax documents; it reads them, interviews you about
+An agentic AI system that prepares an Indian Income Tax Return for **FY 2025-26
+(AY 2026-27)**. Upload your tax documents; it reads them, interviews you about
 deductions you may have missed, computes your liability under both the old and
 new regimes, recommends the better one with a reason, and produces a
 ready-to-file ITR JSON plus a summary PDF.
@@ -122,7 +122,7 @@ duplicate is consumed by the following question.
 ## Layout
 
 ```
-config.py          settings and FY 2024-25 tax constants
+config.py          settings and FY 2025-26 tax constants
 tax/               pure-Python tax engine, zero LLM imports
 ocr/               pdfplumber -> EasyOCR -> NuExtract3 extraction
 tax_rules/         plain-text knowledge base loaded into prompts

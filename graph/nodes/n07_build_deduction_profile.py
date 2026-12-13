@@ -35,7 +35,7 @@ PROFILE_FIELDS = {
 }
 
 EXTRACTION_PROMPT = """You are converting a tax deduction interview into structured data \
-for FY 2024-25.
+for FY 2025-26.
 
 Below is the conversation between the assistant and an Indian salaried taxpayer, \
 followed by the figures already known from their Form 16.

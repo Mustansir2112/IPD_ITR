@@ -9,8 +9,8 @@ export function Footer() {
           aria-hidden="true"
         />
         <p className="text-xs leading-relaxed text-ink-500">
-          Figures are computed for Financial Year 2024&#8209;25 (Assessment Year
-          2025&#8209;26) from the documents you provided.{" "}
+          Figures are computed for Financial Year 2025&#8209;26 (Assessment Year
+          2026&#8209;27) from the documents you provided.{" "}
           <span className="font-medium text-ink-700">
             Review the generated return before filing.
           </span>{" "}

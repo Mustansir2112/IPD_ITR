@@ -190,7 +190,7 @@ def _rebate_cliff_opportunity(state: ITRState) -> dict | None:
 
 
 DESCRIPTION_PROMPT = """You are an Indian tax advisor writing short, practical notes for a \
-salaried taxpayer filing for FY 2024-25 under the OLD regime.
+salaried taxpayer filing for FY 2025-26 under the OLD regime.
 
 Use only the tax rules provided below as your source of truth. Do not invent limits, \
 rates or instruments that do not appear there.

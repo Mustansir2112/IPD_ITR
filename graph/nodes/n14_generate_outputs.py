@@ -12,7 +12,7 @@ from config import settings
 from graph.state import ITRState
 
 XAI_PROMPT = """Explain to an Indian taxpayer, in plain language they can understand \
-without any tax knowledge, why their final tax for FY 2024-25 came out the way it did.
+without any tax knowledge, why their final tax for FY 2025-26 came out the way it did.
 
 Write 3 short paragraphs, no headings, no bullet points, under 220 words total:
 1. What their income was and what their final tax position is.

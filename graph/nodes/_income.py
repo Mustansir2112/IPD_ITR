@@ -133,3 +133,21 @@ def derive_advance_tax(state: ITRState) -> float:
     return _num(form26as.get("advance_tax_paid")) + _num(
         form26as.get("self_assessment_tax_paid")
     )
+
+
+def derive_other_income(profile: dict | None) -> float:
+    """Income under 'other sources' that the discovery conversation collected.
+
+    Bank and deposit interest were being claimed as an 80TTA/80TTB DEDUCTION
+    while never being added to income in the first place, so a taxpayer with
+    72,000 of interest had 50,000 subtracted from a total that never included
+    the 72,000. The deduction only makes sense against income that is there,
+    and the generated ITR JSON already reported the interest as income, so the
+    computation and the return contradicted each other.
+    """
+    profile = profile or {}
+    return (
+        _num(profile.get("other_income"))
+        + _num(profile.get("savings_interest"))
+        + _num(profile.get("deposit_interest"))
+    )

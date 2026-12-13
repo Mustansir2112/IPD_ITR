@@ -118,11 +118,11 @@ export function ProcessingPage() {
           <ProgressBar percent={percent} />
         </div>
 
-        <aside className="hidden lg:block">
+        <aside className="hidden lg:sticky lg:top-20 lg:block">
           {/* Sticky: the run takes minutes, and the step list is the only
               reassurance that anything is still happening while the taxpayer
               scrolls the audit log. */}
-          <div className="surface space-y-5 p-4 lg:sticky lg:top-20">
+          <div className="surface max-h-[calc(100vh-6rem)] space-y-5 overflow-y-auto p-4">
             <ProgressBar percent={percent} />
             <PhaseTracker percent={percent} hasError={errors.length > 0} />
           </div>

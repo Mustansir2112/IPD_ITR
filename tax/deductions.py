@@ -1,4 +1,4 @@
-# FY 2024-25 / AY 2025-26 deduction caps. Change here for a new Finance Bill year.
+# FY 2026-27 / AY 2026-27 deduction caps. Change here for a new Finance Bill year.
 
 # Standard deduction u/s 16(ia) applies to SALARY income only (never to
 # business or professional income). Finance (No. 2) Act 2024 raised it to
@@ -38,8 +38,8 @@ LIMIT_80CCD_2_OLD_REGIME_GOVERNMENT = 0.14
 
 REBATE_87A_OLD_INCOME_LIMIT = 5_00_000
 REBATE_87A_OLD_MAX = 12_500
-REBATE_87A_NEW_INCOME_LIMIT = 7_00_000
-REBATE_87A_NEW_MAX = 25_000
+REBATE_87A_NEW_INCOME_LIMIT = 12_00_000
+REBATE_87A_NEW_MAX = 60_000
 
 CESS_RATE = 0.04
 

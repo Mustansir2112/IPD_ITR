@@ -1,8 +1,8 @@
 {
   "pan": "string - 10 character PAN of the assessee",
   "name": "string - name of the assessee",
-  "assessment_year": "string - e.g. 2025-26",
-  "financial_year": "string - e.g. 2024-25",
+  "assessment_year": "string - e.g. 2026-27",
+  "financial_year": "string - e.g. 2025-26",
   "total_tds_salary": "number - total TDS on salary (Part A of Form 26AS)",
   "total_tds_non_salary": "number - TDS other than salary (Part A1/A2)",
   "total_tcs": "number - tax collected at source (Part B)",

@@ -1,9 +1,10 @@
-"""Slab rates and the Section 87A rebate. FY 2024-25 / AY 2025-26."""
+"""Slab rates and the Section 87A rebate. FY 2026-27 / AY 2026-27."""
 
 # The old regime's basic exemption depends on age, which the engine previously
 # ignored: every taxpayer was charged from 2,50,000 up. A super senior citizen
 # was therefore over-taxed by 12,500 of tax on the 2.5 lakh of income that is
-# exempt for them. The new regime has a single 3,00,000 exemption for everyone.
+# exempt for them. The new regime has a single exemption for everyone, which
+# Finance Act 2025 raised to 4,00,000.
 OLD_SLABS = [
     (2_50_000, 0.0),
     (5_00_000, 0.05),
@@ -24,19 +25,25 @@ OLD_SLABS_SUPER_SENIOR = [     # 80 years and above
     (float("inf"), 0.30),
 ]
 
+# Finance Act 2025 rebuilt the new regime: seven bands instead of six, every
+# boundary moved, and a 25% band inserted that did not exist before. The old
+# regime was left untouched, which is why only this table changed.
 NEW_SLABS = [
-    (3_00_000, 0.0),
-    (7_00_000, 0.05),
-    (10_00_000, 0.10),
-    (12_00_000, 0.15),
-    (15_00_000, 0.20),
+    (4_00_000, 0.0),
+    (8_00_000, 0.05),
+    (12_00_000, 0.10),
+    (16_00_000, 0.15),
+    (20_00_000, 0.20),
+    (24_00_000, 0.25),
     (float("inf"), 0.30),
 ]
 
 REBATE_87A_OLD_INCOME_LIMIT = 5_00_000
 REBATE_87A_OLD_MAX = 12_500
-REBATE_87A_NEW_INCOME_LIMIT = 7_00_000
-REBATE_87A_NEW_MAX = 25_000
+# Raised from 7,00,000/25,000. With the 75,000 standard deduction this is what
+# makes a salaried income of 12,75,000 pay nothing under the new regime.
+REBATE_87A_NEW_INCOME_LIMIT = 12_00_000
+REBATE_87A_NEW_MAX = 60_000
 
 CESS_RATE = 0.04
 
@@ -103,10 +110,10 @@ def apply_rebate_87a(
     if tested <= limit:
         return max(0.0, tax - min(tax, max_rebate))
 
-    # Marginal relief, new regime only. Crossing 7,00,000 by a rupee would
-    # otherwise cost about 25,000 in tax, so the law caps the liability at the
+    # Marginal relief, new regime only. Crossing 12,00,000 by a rupee would
+    # otherwise cost 60,000 in tax, so the law caps the liability at the
     # amount by which income exceeds the threshold. It runs out around
-    # 7,27,777, where ordinary tax becomes the smaller of the two. The old
+    # 12,70,588, where ordinary tax becomes the smaller of the two. The old
     # regime has no equivalent -- its 5,00,000 rebate is a genuine cliff, which
     # is exactly why n10_optimize advises taxpayers sitting just above it.
     if regime == "new":

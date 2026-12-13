@@ -36,24 +36,30 @@ class TestScenarioASalariedWithDeductions:
         assert result["total_tax_liability"] == pytest.approx(16_120)
         assert result["net_payable_or_refund"] == pytest.approx(11_120)
 
-    def test_new_regime_has_no_rebate_and_owes_tax(self):
+    def test_new_regime_rebate_now_covers_this_taxpayer(self):
+        """Under FY 2024-25 this income sat above the 7,00,000 ceiling and
+        owed 23,400. Finance Act 2025 lifted the ceiling to 12,00,000, so the
+        rebate now wipes the bill and the 5,000 of TDS comes back."""
         result = compute_new_regime(
             gross_salary=8_00_000,
             professional_tax=0,
             tds_paid=5_000,
         )
         assert result["taxable_income"] == pytest.approx(7_25_000)
-        assert result["total_tax_liability"] == pytest.approx(23_400)
-        assert result["net_payable_or_refund"] == pytest.approx(18_400)
+        assert result["total_tax_liability"] == pytest.approx(0.0)
+        assert result["net_payable_or_refund"] == pytest.approx(-5_000)
 
-    def test_old_regime_beats_new_regime_here(self):
+    def test_new_regime_now_beats_the_old_one_here(self):
+        """A reversal caused by the widened rebate: the old regime's 16,120
+        can no longer beat nil. The deductions this taxpayer worked to claim
+        are now worth nothing to them."""
         old = compute_old_regime(
             gross_salary=8_00_000, basic_salary=4_00_000, hra_received=1_00_000,
             rent_paid_monthly=20_000, rent_city_type="metro", professional_tax=0,
             deductions=self.deductions, tds_paid=5_000,
         )
         new = compute_new_regime(gross_salary=8_00_000, professional_tax=0, tds_paid=5_000)
-        assert old["total_tax_liability"] < new["total_tax_liability"]
+        assert new["total_tax_liability"] < old["total_tax_liability"]
 
 
 class TestScenarioBHighEarnerNoDeductions:
@@ -81,8 +87,10 @@ class TestScenarioBHighEarnerNoDeductions:
             rent_city_type="non-metro", professional_tax=0, deductions={}, tds_paid=2_00_000,
         )
         new = compute_new_regime(gross_salary=15_00_000, professional_tax=0, tds_paid=2_00_000)
-        assert new["total_tax_liability"] == pytest.approx(1_30_000)
-        assert new["net_payable_or_refund"] == pytest.approx(-70_000)
+        # 14,25,000 taxable: 20,000 + 40,000 + 15% of 2,25,000 = 93,750,
+        # plus 4% cess. Was 1,30,000 under the FY 2024-25 bands.
+        assert new["total_tax_liability"] == pytest.approx(97_500)
+        assert new["net_payable_or_refund"] == pytest.approx(-1_02_500)
         assert new["total_tax_liability"] < old["total_tax_liability"]
 
 

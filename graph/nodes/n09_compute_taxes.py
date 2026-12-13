@@ -1,4 +1,9 @@
-from graph.nodes._income import derive_advance_tax, derive_gross_salary, derive_tds
+from graph.nodes._income import (
+    derive_advance_tax,
+    derive_gross_salary,
+    derive_other_income,
+    derive_tds,
+)
 from graph.state import ITRState
 from tax.capital_gains import normalise_capital_gains
 from tax.regimes import compute_new_regime, compute_old_regime
@@ -54,7 +59,7 @@ def compute_taxes(state: ITRState) -> dict:
         "senior" if profile.get("self_senior_citizen") else "below_60"
     )
     employer_nps = _to_number(profile.get("employer_nps_contribution"))
-    other_income = _to_number(profile.get("other_income"))
+    other_income = derive_other_income(profile)
 
     old_regime = compute_old_regime(
         gross_salary=gross_salary,

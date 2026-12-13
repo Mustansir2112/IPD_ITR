@@ -25,7 +25,7 @@ export function Navbar({ pan }: { pan?: string | null }) {
               ITR Agent
             </span>
             <span className="mt-0.5 hidden text-[0.6875rem] font-medium text-ink-500 sm:inline">
-              Assessment Year 2025&#8209;26
+              Assessment Year 2026&#8209;27
             </span>
           </span>
         </Link>

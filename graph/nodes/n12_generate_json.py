@@ -1,3 +1,4 @@
+from graph.nodes._income import derive_other_income
 from graph.state import ITRState
 from tax.capital_gains import normalise_capital_gains
 from tax.deductions import (
@@ -103,10 +104,10 @@ def generate_json(state: ITRState) -> dict:
             "StandardDeductionSection16ia": standard_deduction,
             "ProfessionalTaxSection16iii": _num(form16.get("professional_tax")) if is_old else 0.0,
             "IncomeFromSalary": _num(breakdown.get("gross_total_income")),
-            "IncomeFromOtherSources": _num(profile.get("savings_interest")),
+            "IncomeFromOtherSources": derive_other_income(profile),
             "GrossTotalIncome": _num(breakdown.get("gross_total_income")),
         },
-        # Schedule CG has to state the two halves of FY 2024-25 separately:
+        # Schedule CG has to state the two halves of FY 2025-26 separately:
         # the rates changed on 23 July 2024, so a single combined figure cannot
         # be reconciled against the tax charged on it.
         "ScheduleCapitalGains": {

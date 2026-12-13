@@ -21,16 +21,16 @@ CAPS = {
     "Section24b_HomeLoanInterest": MAX_SECTION_24,
 }
 
-ANOMALY_PROMPT = """You are auditing a computed Indian income tax return for FY 2024-25 \
+ANOMALY_PROMPT = """You are auditing a computed Indian income tax return for FY 2025-26 \
 before it is filed.
 
 These facts are CORRECT BY CONSTRUCTION. Never flag any of them:
-- AssessmentYear is always the financial year plus one. "2025-26" is the correct
-  assessment year for financial year "2024-25". This is not a mismatch.
+- AssessmentYear is always the financial year plus one. "2026-27" is the correct
+  assessment year for financial year "2025-26". This is not a mismatch.
 - TotalIncome equals GrossTotalIncome minus TotalChapterVIA. Their being different
   numbers is the expected result of applying deductions, not an error.
 - TotalTaxLiability of 0 is normal and correct when TotalIncome is at or below
-  Rs 5,00,000 under the old regime or Rs 7,00,000 under the new regime, because
+  Rs 5,00,000 under the old regime or Rs 12,00,000 under the new regime, because
   the Section 87A rebate cancels the tax.
 - A RefundDue with zero tax liability is normal when TDS was already deducted.
 - Every deduction figure has already been checked against its statutory cap by a

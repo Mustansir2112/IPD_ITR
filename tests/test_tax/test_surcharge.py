@@ -1,5 +1,5 @@
 """Surcharge, marginal relief, age-based exemption and the capital-gains
-interactions. Every figure here was hand-computed from the FY 2024-25 rates and
+interactions. Every figure here was hand-computed from the FY 2025-26 rates and
 cross-checked against the statutory position before being written down."""
 
 import pytest
@@ -135,8 +135,9 @@ class TestCapitalGainsInteractions:
         """A resident whose ordinary income is below the exemption may apply
         the shortfall to gains under 111A and 112A."""
         result = new(1_00_000, capital_gains={"equity_stcg": 4_00_000})
-        # 2,00,000 of exemption is unused, leaving 2,00,000 taxed at 20%.
-        assert result["capital_gains_tax"] == pytest.approx(40_000)
+        # The new regime's basic exemption is 4,00,000 from FY 2025-26, so
+        # 3,00,000 of it is unused and only 1,00,000 of gain is taxed at 20%.
+        assert result["capital_gains_tax"] == pytest.approx(20_000)
 
     def test_surcharge_on_gains_is_capped_at_fifteen_percent(self):
         """Whatever the taxpayer's total income, tax on 111A/112/112A gains

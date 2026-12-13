@@ -16,7 +16,7 @@ SUMMARY_KEYS = (
 )
 
 REASON_PROMPT = """Write ONE sentence, under 45 words, telling an Indian taxpayer why the \
-{recommended} regime is better for them for FY 2024-25.
+{recommended} regime is better for them for FY 2025-26.
 
 The figures below are already correct. Quote them exactly. Never compute a new number \
 and never contradict these.

@@ -6,7 +6,7 @@
 
 ## 1. Executive Summary & Core Philosophy
 
-**ITR Agent** is a multi-modal, agentic software system designed to autonomously extract, classify, reconcile, optimize, and compute Indian Income Tax Returns (ITR-1, ITR-2, ITR-3, and ITR-4) under both the Old and New tax regimes (Section 115BAC) for FY 2024-25 (AY 2025-26).
+**ITR Agent** is a multi-modal, agentic software system designed to autonomously extract, classify, reconcile, optimize, and compute Indian Income Tax Returns (ITR-1, ITR-2, ITR-3, and ITR-4) under both the Old and New tax regimes (Section 115BAC) for FY 2025-26 (AY 2026-27).
 
 ### The Cardinal Rule of Tax Engine Architecture
 > **"No LLM Ever Produces a Number."**  
@@ -205,7 +205,7 @@ The filing lifecycle progresses across 14 linear and conditional phases:
 
 ---
 
-## 5. Tax Calculation Engine Specifications (FY 2024-25 / AY 2025-26)
+## 5. Tax Calculation Engine Specifications (FY 2025-26 / AY 2026-27)
 
 All tax arithmetic is housed in `tax/`:
 
@@ -216,15 +216,16 @@ All tax arithmetic is housed in `tax/`:
   - ₹5,00,001 – ₹10,00,000: 20%
   - Above ₹10,00,000: 30%
   - *Section 87A Rebate*: Full rebate up to ₹12,500 if taxable income $\le$ ₹5,00,000.
-- **New Regime (Section 115BAC)**:
-  - Up to ₹3,00,000: Nil
-  - ₹3,00,001 – ₹7,00,000: 5%
-  - ₹7,00,001 – ₹10,00,000: 10%
-  - ₹10,00,001 – ₹12,00,000: 15%
-  - ₹12,00,001 – ₹15,00,000: 20%
-  - Above ₹15,00,000: 30%
-  - *Section 87A Rebate*: Full rebate up to ₹25,000 if taxable income $\le$ ₹7,00,000.
-  - *87A Marginal Relief*: Smooths tax for incomes between ₹7,00,000 and ₹7,27,777 so tax payable does not exceed income exceeding ₹7 Lakh.
+- **New Regime (Section 115BAC)** — rebuilt by Finance Act 2025:
+  - Up to ₹4,00,000: Nil
+  - ₹4,00,001 – ₹8,00,000: 5%
+  - ₹8,00,001 – ₹12,00,000: 10%
+  - ₹12,00,001 – ₹16,00,000: 15%
+  - ₹16,00,001 – ₹20,00,000: 20%
+  - ₹20,00,001 – ₹24,00,000: 25%
+  - Above ₹24,00,000: 30%
+  - *Section 87A Rebate*: Full rebate up to ₹60,000 if taxable income $\le$ ₹12,00,000. It is never set against tax on capital gains charged under Section 111A or 112A.
+  - *87A Marginal Relief*: Smooths tax for incomes between ₹12,00,000 and roughly ₹12,70,600 so tax payable does not exceed the income exceeding ₹12 Lakh.
 
 ### Surcharge and Marginal Relief (`tax/surcharge.py`)
 - **Old Regime**:

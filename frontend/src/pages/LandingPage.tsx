@@ -17,6 +17,7 @@ import { SystemStatus } from "../components/layout/SystemStatus";
 import { Spinner } from "../components/ui/Spinner";
 import { DropZone } from "../components/upload/DropZone";
 import { FileList } from "../components/upload/FileList";
+import { SampleScenarios } from "../components/upload/SampleScenarios";
 import { useSessionStore } from "../store/useSessionStore";
 
 const STEPS = [
@@ -168,6 +169,11 @@ export function LandingPage() {
                     Add at least one document to begin.
                   </p>
                 )}
+
+                {/* Replaces whatever is staged rather than appending, so
+                    pressing both examples in turn does not file one return
+                    containing a salaried AND a business taxpayer. */}
+                <SampleScenarios onLoad={setFiles} disabled={starting} />
               </div>
             </div>
 
