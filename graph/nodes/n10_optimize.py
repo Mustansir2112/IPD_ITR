@@ -190,7 +190,7 @@ def _rebate_cliff_opportunity(state: ITRState) -> dict | None:
 
 
 DESCRIPTION_PROMPT = """You are an Indian tax advisor writing short, practical notes for a \
-salaried taxpayer filing for FY 2025-26 under the OLD regime.
+salaried taxpayer filing for FY 2024-25 under the OLD regime.
 
 Use only the tax rules provided below as your source of truth. Do not invent limits, \
 rates or instruments that do not appear there.
@@ -282,19 +282,20 @@ def optimize_taxes(state: ITRState) -> dict:
     )
 
     descriptions: dict[str, dict] = {}
-    try:
-        raw = response_text(invoke_with_retry(
-            groq_large,
-            DESCRIPTION_PROMPT.format(rules=_bounded_rules(rules_context), gaps=gap_summary),
-        ))
-        for item in _parse_json_array(raw):
-            if isinstance(item, dict) and item.get("section"):
-                descriptions[_normalise_section(item["section"])] = item
-    except Exception as e:
-        errors.append(f"Could not generate optimization descriptions: {e}")
-        audit.append(f"n10_optimize: description LLM call failed ({type(e).__name__})")
+    if not state.get("demo_mode") and groq_large is not None:
+        try:
+            raw = response_text(invoke_with_retry(
+                groq_large,
+                DESCRIPTION_PROMPT.format(rules=_bounded_rules(rules_context), gaps=gap_summary),
+            ))
+            for item in _parse_json_array(raw):
+                if isinstance(item, dict) and item.get("section"):
+                    descriptions[_normalise_section(item["section"])] = item
+        except Exception as e:
+            errors.append(f"Could not generate optimization descriptions: {e}")
+            audit.append(f"n10_optimize: description LLM call failed ({type(e).__name__})")
 
-    suggestions = []
+    suggestions: list[dict] = []
     for g in gaps:
         described = descriptions.get(_normalise_section(g["section"]), {})
         instruments = described.get("suggested_instruments")
@@ -306,7 +307,7 @@ def optimize_taxes(state: ITRState) -> dict:
             "gap": g["gap"],
             "additional_tax_saved": g["additional_tax_saved"],
             "description": described.get("description")
-                or f"You can still claim Rs {g['gap']:,.0f} under {g['section']}, "
+                or f"For future planning, the unused capacity was Rs {g['gap']:,.0f} under {g['section']}, "
                    f"saving about Rs {g['additional_tax_saved']:,.0f} in tax.",
             "suggested_instruments": instruments if isinstance(instruments, list) else [],
         })

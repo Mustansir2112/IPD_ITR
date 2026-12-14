@@ -9,6 +9,8 @@ import type {
 /** Vite proxies /api to the FastAPI server on port 8000. EventSource is
  *  deliberately not wrapped here -- it is a native browser API used directly
  *  in ProcessingPage, where its lifecycle is tied to the component. */
+export const teamMode = document.querySelector('meta[name="itr-team"]') !== null;
+
 const api = axios.create({ baseURL: "/api" });
 
 export async function startSession(files: File[]): Promise<StartSessionResponse> {
@@ -29,6 +31,10 @@ export async function resumeSession(
     user_input: userInput,
     interrupt_id: interruptId,
   });
+}
+
+export async function reopenDonationReview(sessionId: string): Promise<void> {
+  await api.post(`/sessions/${sessionId}/review-donation`);
 }
 
 export async function getResults(sessionId: string): Promise<ResultsResponse> {

@@ -2,10 +2,10 @@ import {
   ArrowRight,
   Calculator,
   FileJson,
-  Lock,
   MessagesSquare,
   ScanLine,
 } from "lucide-react";
+import axios from "axios";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
@@ -38,14 +38,14 @@ const STEPS = [
   },
   {
     icon: FileJson,
-    title: "You get a ready-to-file return",
-    body: "An ITR JSON for the e-filing portal and a plain-language PDF summary of every figure and where it came from.",
+    title: "Review your draft computation",
+    body: "A structured computation export and a plain-language PDF summary of every figure and where it came from.",
   },
 ];
 
 const DOCUMENTS = [
   "Form 16 (Part A and Part B)",
-  "Form 26AS / AIS",
+  "Form 26AS",
   "Bank statements",
   "Profit and loss or turnover statements",
   "Capital gains statements",
@@ -66,7 +66,8 @@ export function LandingPage() {
       navigate(`/processing/${session_id}`);
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Could not start the session.";
+        axios.isAxiosError(error) && typeof error.response?.data?.detail === "string"
+          ? error.response.data.detail : "Could not start the session. Check the backend and try again.";
       toast.error(message);
       setStarting(false);
     }
@@ -77,43 +78,19 @@ export function LandingPage() {
       <Navbar />
 
       <main className="flex-1">
-        {/* Hero. The dark band gives the page a top edge and lets the upload
-            card sit on it as the single obvious thing to do first. */}
-        <div className="relative isolate overflow-hidden bg-ink-gradient">
-          <div
-            className="pointer-events-none absolute inset-0 opacity-[0.14]"
-            style={{
-              backgroundImage:
-                "radial-gradient(circle at 1px 1px, #fff 1px, transparent 0)",
-              backgroundSize: "22px 22px",
-            }}
-            aria-hidden="true"
-          />
-          <div className="relative mx-auto max-w-6xl px-4 pb-24 pt-12 sm:px-6 sm:pb-28 sm:pt-16">
-            <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-white/90">
-                <Lock className="h-3 w-3" aria-hidden="true" />
-                Documents are processed on this machine
-              </span>
-              <h1 className="mt-5 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                File your income tax return without
-                <br className="hidden sm:block" /> guessing which regime to pick.
-              </h1>
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-ink-200 sm:text-base">
-                Upload your tax documents. We read them, find the deductions you
-                have not claimed, compute both regimes in full, and hand you a
-                return that is ready for the e&#8209;filing portal.
-              </p>
-            </div>
+        <header className="border-b border-ink-200 bg-white">
+          <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+            <p className="eyebrow text-accent-700">Income tax · FY 2024–25</p>
+            <h1 className="mt-3 max-w-2xl text-4xl font-semibold tracking-tight text-ink-900 sm:text-5xl">
+              Prepare your return
+            </h1>
+            <p className="mt-3 max-w-2xl leading-relaxed text-ink-700">
+              Compare both regimes for salary, business or professional income. Review the
+              extracted figures, choose a regime and download your draft computation.
+            </p>
           </div>
-        </div>
-
-        {/* The upload card overlaps the hero so the first action is impossible
-            to scroll past. `relative z-10` is what makes the overlap work: the
-            hero above establishes a stacking context with `isolate`, so without
-            its own context this block paints UNDERNEATH the dark band and the
-            top of both cards is swallowed by it. */}
-        <div className="relative z-10 mx-auto -mt-16 w-full max-w-6xl px-4 sm:px-6">
+        </header>
+        <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <div className="animate-fade-up surface-raised p-5 sm:p-6">
               <SystemStatus />
@@ -158,7 +135,7 @@ export function LandingPage() {
                     </>
                   ) : (
                     <>
-                      Start filing
+                      Start preparing return
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </>
                   )}
@@ -178,7 +155,7 @@ export function LandingPage() {
             </div>
 
             <aside className="surface p-5">
-              <h2 className="eyebrow">What you can upload</h2>
+              <h2 className="eyebrow">Supported PDFs</h2>
               <ul className="mt-3 space-y-2">
                 {DOCUMENTS.map((doc) => (
                   <li key={doc} className="flex gap-2.5 text-sm text-ink-700">
@@ -191,9 +168,12 @@ export function LandingPage() {
                 ))}
               </ul>
               <p className="mt-4 border-t border-ink-100 pt-4 text-xs leading-relaxed text-ink-500">
-                Partial paperwork is fine. Anything missing is asked about
-                during the conversation, and every figure is traced back to the
-                document it came from.
+                Use up to 10 PDFs for one resident taxpayer. Each file can be up to 10 MiB, with a 32 MiB limit per batch. Review missing fields and validation messages before using the draft.
+              </p>
+              <h3 className="eyebrow mt-5">Privacy</h3>
+              <p className="mt-2 text-xs leading-relaxed text-ink-700">
+                Live mode processes PDFs locally and sends interview answers and selected document
+                details to configured cloud providers. Offline mode accepts synthetic examples only.
               </p>
             </aside>
           </div>

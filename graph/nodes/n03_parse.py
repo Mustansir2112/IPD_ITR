@@ -2,7 +2,7 @@ from pathlib import Path
 
 from config import settings
 from graph.state import ITRState
-from ocr.confidence import score_extraction
+from ocr.confidence import CRITICAL_FIELDS, score_extraction
 from ocr.nuextract_client import extract_with_nuextract
 
 TEMPLATE_DIR = Path(__file__).parent.parent.parent / "ocr" / "nuextract_templates"
@@ -47,9 +47,14 @@ def _contains_part(text: str, part: str) -> bool:
 
 
 def parse_documents(state: ITRState) -> dict:
+    extract = extract_with_nuextract
+    if state.get("demo_mode"):
+        from demo.fixtures import extracted_fields
+        extract = extracted_fields
     audit = list(state.get("audit_trail") or [])
     errors = list(state.get("errors") or [])
 
+    flags = list(state.get("validation_flags") or [])
     parsed_fields: dict = {}
     extraction_confidence: dict = dict(state.get("extraction_confidence") or {})
     low_confidence_fields = list(state.get("low_confidence_fields") or [])
@@ -85,8 +90,10 @@ def parse_documents(state: ITRState) -> dict:
             continue
 
         for template_file, doc_type, state_field in routings:
-            raw = extract_with_nuextract(text, TEMPLATE_DIR / template_file)
+            raw = extract(text, TEMPLATE_DIR / template_file)
             if not raw:
+                flags.append({"field": state_field, "severity": "error",
+                              "issue": "Field extraction failed for a recognized document."})
                 errors.append(f"Field extraction returned nothing for {doc.get('filename')}.")
                 audit.append(
                     f"n03_parse: {doc.get('filename')} -> {doc_type} extraction returned no fields"
@@ -96,15 +103,24 @@ def parse_documents(state: ITRState) -> dict:
             scored = score_extraction(raw, doc_type)
             confidence = scored["extraction_confidence"]
 
+            if state_field in parsed_fields:
+                flags.append({"field": state_field, "severity": "error",
+                              "issue": "Multiple records of the same type require manual reconciliation."})
+                continue
             parsed_fields[state_field] = scored
             extraction_confidence[doc_type] = confidence
 
             # Only fields on a document we are not confident about need the
             # user's eyes -- flagging every blank field on a clean extraction
             # would bury the real problems in n13.
-            if confidence < settings.CONFIDENCE_THRESHOLD_WARN:
+            is_business_bank = doc_type == "bank_statement" and any(
+                d.get("classified_as") == "pl_statement" for d in state.get("raw_documents") or []
+            )
+            if not is_business_bank:
                 for field, flag in (scored.get("field_flags") or {}).items():
-                    if field in _SCORER_KEYS or flag == "ok":
+                    if field in _SCORER_KEYS or flag == "ok" or (
+                        confidence >= settings.CONFIDENCE_THRESHOLD_WARN and field not in CRITICAL_FIELDS.get(doc_type, [])
+                    ):
                         continue
                     entry = f"{doc_type}.{field}"
                     if entry not in low_confidence_fields:
@@ -119,6 +135,7 @@ def parse_documents(state: ITRState) -> dict:
     result = {
         "extraction_confidence": extraction_confidence,
         "low_confidence_fields": low_confidence_fields,
+        "validation_flags": flags,
         "form16_available": parsed_fields.get("form16_partb") is not None,
         "errors": errors,
         "audit_trail": audit,

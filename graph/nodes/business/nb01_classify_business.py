@@ -1,6 +1,7 @@
 import json
+import re
 
-from agents.models import groq_fast, invoke_with_retry, response_text
+from agents.models import activity_reader, invoke_with_retry, response_text
 from graph.state import ITRState
 from ocr.fallback_classify import looks_like_business_document
 from tax.business import _44ADA_SPECIFIED_PROFESSIONS as _44ADA_PROFESSIONS
@@ -57,16 +58,24 @@ _TYPE_KEYWORDS = [
 
 
 def _keyword_business_type(*sources) -> str | None:
-    haystack = " ".join(str(s) for s in sources if s).lower()
+    haystack = "\n".join(str(s) for s in sources if s).lower()
     if not haystack.strip():
         return None
-    for business_type, keywords in _TYPE_KEYWORDS:
-        if any(k in haystack for k in keywords):
-            return business_type
+    # An explicit activity line outranks incidental words in costs, footers
+    # and filenames (e.g. a trader who paid for accounting software).
+    declared = re.findall(
+        r"(?im)^[ \t]*(?:nature of (?:business|profession)|business activity|business type)"
+        r"(?:[ \t]*[:|=-][ \t]*|[ \t]+)([^\r\n|]+)",
+        haystack,
+    )
+    for text in (" ".join(declared), haystack):
+        for business_type, keywords in _TYPE_KEYWORDS:
+            if any(k in text for k in keywords):
+                return business_type
     return None
 
 
-CLASSIFY_PROMPT = """Identify the line of business of an Indian taxpayer for FY 2025-26 \
+CLASSIFY_PROMPT = """Identify the line of business of an Indian taxpayer for FY 2024-25 \
 from the documents they uploaded.
 
 DOCUMENTS UPLOADED:
@@ -191,14 +200,15 @@ def classify_business(state: ITRState) -> dict:
     )
 
     business_type = None
-    try:
-        parsed = _parse_json_object(response_text(invoke_with_retry(groq_fast, prompt)))
-        candidate_bt = str(parsed.get("business_type", "")).strip().lower().replace(" ", "_")
-        if candidate_bt in KNOWN_BUSINESS_TYPES:
-            business_type = candidate_bt
-    except Exception as e:
-        errors.append(f"Business classification failed: {e}")
-        audit.append(f"nb01_classify_business: LLM call failed ({type(e).__name__}), using document rules")
+    if not state.get("demo_mode"):
+        try:
+            parsed = _parse_json_object(response_text(invoke_with_retry(activity_reader, prompt)))
+            candidate_bt = str(parsed.get("business_type", "")).strip().lower().replace(" ", "_")
+            if candidate_bt in KNOWN_BUSINESS_TYPES:
+                business_type = candidate_bt
+        except Exception as e:
+            errors.append(f"Business classification failed: {e}")
+            audit.append(f"nb01_classify_business: LLM call failed ({type(e).__name__}), using document rules")
 
     # Keyword evidence overrides the model. It is deterministic and the model
     # has been seen answering "other" for an unambiguous "medical practice",

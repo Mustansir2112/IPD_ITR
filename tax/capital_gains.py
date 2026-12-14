@@ -1,29 +1,32 @@
-"""Capital gains for FY 2025-26 / AY 2026-27.
+"""Capital gains for FY 2024-25, which is split in two by the Finance (No. 2)
+Act, 2024.
 
-FY 2024-25 was split in two by the Finance (No. 2) Act 2024: transfers up to
-22 July 2024 carried the old rates and transfers from 23 July 2024 the new
-ones. FY 2025-26 sits entirely after that changeover, so ONE rate set applies
-to the whole year:
+Transfers up to 22 July 2024 are taxed at the old rates and transfers from
+23 July 2024 at the new ones, so a single financial year carries two rate sets:
 
-    Listed equity STCG  111A                20%
-    Listed equity LTCG  112A              12.5%  above a 1,25,000 threshold
-    Other LTCG          112               12.5%  without indexation
+                              up to 22 Jul 2024      from 23 Jul 2024
+    Listed equity STCG  111A          15%                   20%
+    Listed equity LTCG  112A          10%                 12.5%
+    Other LTCG          112     20% with indexation  12.5% without indexation
 
-The before/after fields are still read, because a broker's tax P&L template
-often carries the split columns out of habit and because a belated or revised
-FY 2024-25 return may still be prepared. Both sides now carry the same rate,
-so a statement that splits and one that does not produce the same tax. To
-compute a FY 2024-25 return, restore the _BEFORE constants to 15% / 10% / 20%.
-
-Two rules still make this more than a rate table:
+Three things make this more than a pair of rate tables:
 
 1. The section 112A exemption is ONE annual threshold of Rs 1,25,000 for the
-   whole year. Computing split halves independently would hand it out twice.
+   whole year, not Rs 1,25,000 per period. Computing the two halves
+   independently would hand out the allowance twice.
 
-2. Land or buildings acquired before 23 July 2024 keep a grandfathered option
-   for a RESIDENT individual or HUF, however late they are sold: the tax is the
+2. Where gains straddle the date, that single allowance is set against the
+   12.5% half first, because relieving the higher-taxed gain leaves the
+   taxpayer better off and nothing in the section dictates an order.
+
+3. Land or buildings acquired before 23 July 2024 and sold on or after it keep
+   a grandfathered option for a RESIDENT individual or HUF: the tax is the
    lower of 12.5% without indexation and 20% with it. That needs both the
    indexed and the unindexed gain, so both are accepted.
+
+The engine previously applied post-July rates to the whole year. For someone
+who sold listed equity in, say, May 2024 that over-charged them by a third on
+short-term gains -- 20% where 15% was due.
 """
 
 from datetime import date
@@ -32,21 +35,18 @@ from datetime import date
 # rates; the day before uses the old ones.
 REGIME_CHANGE_DATE = date(2024, 7, 23)
 
-# FY 2025-26 lies wholly after the 23 July 2024 changeover, so both halves
-# carry the post-amendment rate. Set the _BEFORE values back to 0.15 / 0.10 /
-# 0.20 to compute a FY 2024-25 return.
-EQUITY_STCG_RATE_FROM = 0.20            # Section 111A
-EQUITY_STCG_RATE_BEFORE = EQUITY_STCG_RATE_FROM
+EQUITY_STCG_RATE_BEFORE = 0.15          # Section 111A
+EQUITY_STCG_RATE_FROM = 0.20
 
-EQUITY_LTCG_RATE_FROM = 0.125           # Section 112A
-EQUITY_LTCG_RATE_BEFORE = EQUITY_LTCG_RATE_FROM
+EQUITY_LTCG_RATE_BEFORE = 0.10          # Section 112A
+EQUITY_LTCG_RATE_FROM = 0.125
 
+OTHER_LTCG_RATE_BEFORE = 0.20           # Section 112, with indexation
 OTHER_LTCG_RATE_FROM = 0.125            # Section 112, without indexation
-OTHER_LTCG_RATE_BEFORE = OTHER_LTCG_RATE_FROM
 OTHER_LTCG_RATE_INDEXED = 0.20          # the grandfathered alternative
 
 # Section 112A threshold, raised from 1,00,000 and applying to the whole of
-# FY 2025-26 per the CBDT's own clarification -- not only to gains from 23 July.
+# FY 2024-25 per the CBDT's own clarification -- not only to gains from 23 July.
 EQUITY_LTCG_EXEMPTION = 1_25_000
 
 
@@ -84,7 +84,7 @@ def _num(value) -> float:
 def _split(gains: dict, base: str) -> tuple[float, float]:
     """Reads a gain that may be stated split by period or as a single figure.
 
-    A broker's FY 2025-26 tax P&L usually splits at 23 July already, because
+    A broker's FY 2024-25 tax P&L usually splits at 23 July already, because
     the rate change forced them to. When only a combined figure is available
     it is treated as falling on or after 23 July: that is the higher rate for
     every category, so an unknown date over-states tax rather than under-states
@@ -241,10 +241,11 @@ def compute_total_capital_gains_tax(
         + amounts["debt_ltcg_from"] * OTHER_LTCG_RATE_FROM
     )
 
-    # The gains themselves, for the surcharge base and for total income. The
-    # 112A threshold and the basic exemption reduce what is taxed, so the
-    # amounts left in the buckets are the right figure.
-    total_gains = sum(amounts.values())
+    # Section 112A(2) limits the amount subject to the special rate.
+    # Neither that threshold nor unused basic exemption removes income
+    # from the total used for form selection and the surcharge bands.
+    total_gains = (stcg_before + stcg_from + ltcg_before + ltcg_from
+                   + prop_before + prop_from + debt_ltcg_before + debt_ltcg_from)
 
     return {
         "equity_stcg_tax": equity_stcg_tax,

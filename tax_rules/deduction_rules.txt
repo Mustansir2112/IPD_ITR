@@ -1,4 +1,4 @@
-CHAPTER VI-A DEDUCTION RULES - FINANCIAL YEAR 2025-26 / ASSESSMENT YEAR 2026-27
+CHAPTER VI-A DEDUCTION RULES - FINANCIAL YEAR 2024-25 / ASSESSMENT YEAR 2025-26
 
 Every deduction described in this document is available only under the old tax regime unless the paragraph explicitly says otherwise. Under the new regime the only Chapter VI-A deductions that survive are Section 80CCD(2) for the employer's National Pension System contribution, Section 80CCH for the Agniveer Corpus Fund, and Section 80JJAA for additional employee cost in a business.
 
@@ -38,7 +38,7 @@ Section 80CCD(1B) provides a further deduction of up to Rs 50,000 for the taxpay
 
 An amount contributed to the National Pension System can be claimed under either Section 80CCD(1) or Section 80CCD(1B) but never under both for the same rupee. The efficient order is to fill the Rs 50,000 of Section 80CCD(1B) first with NPS money, then use other instruments to fill the Rs 1,50,000 of Section 80CCE.
 
-Section 80CCD(2) allows a deduction for the employer's contribution to the employee's National Pension System Tier 1 account. The ceiling is 10 percent of salary in the old regime and 14 percent of salary in the new regime for FY 2025-26, where salary means basic salary plus dearness allowance. This deduction is outside the Rs 1,50,000 ceiling entirely.
+Section 80CCD(2) allows a deduction for the employer's contribution to the employee's National Pension System Tier 1 account. The ceiling is 10 percent of salary in the old regime and 14 percent of salary in the new regime for FY 2024-25, where salary means basic salary plus dearness allowance. This deduction is outside the Rs 1,50,000 ceiling entirely.
 
 Section 80CCD(2) is the only major investment linked deduction available under the new regime, which makes it disproportionately valuable to a taxpayer who has chosen that regime. Claiming it requires the employer to actually operate a corporate NPS facility and route a contribution through payroll; an employee cannot create the deduction unilaterally.
 

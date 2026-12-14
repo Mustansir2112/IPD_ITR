@@ -1,5 +1,5 @@
 """Surcharge, marginal relief, age-based exemption and the capital-gains
-interactions. Every figure here was hand-computed from the FY 2025-26 rates and
+interactions. Every figure here was hand-computed from the FY 2024-25 rates and
 cross-checked against the statutory position before being written down."""
 
 import pytest
@@ -61,18 +61,18 @@ class TestSurchargeRates:
 class TestMarginalRelief:
     """Crossing a threshold by one rupee must not cost more than that rupee."""
 
-    def test_one_rupee_over_fifty_lakh_costs_one_rupee(self):
+    def test_first_rounded_increment_above_fifty_lakh(self):
         at = old(50_00_000)["total_tax_liability"]
-        over = old(50_00_001)["total_tax_liability"]
-        assert over - at == pytest.approx(1.0, abs=0.10)
+        over = old(50_00_005)["total_tax_liability"]
+        assert over - at == pytest.approx(10.4)
 
-    def test_one_rupee_over_one_crore_costs_one_rupee(self):
+    def test_first_rounded_increment_above_one_crore(self):
         """The tax at the 1 crore threshold already carries 10% surcharge.
         Measuring relief against an unsurcharged figure would hand back far
         more than is due."""
         at = old(1_00_00_000)["total_tax_liability"]
-        over = old(1_00_00_001)["total_tax_liability"]
-        assert over - at == pytest.approx(1.0, abs=0.10)
+        over = old(1_00_00_005)["total_tax_liability"]
+        assert over - at == pytest.approx(10.4)
 
     def test_fifty_one_lakh_matches_the_worked_example(self):
         # Excess tax over the threshold 1,64,250 less excess income 1,00,000.
@@ -89,10 +89,10 @@ class TestMarginalRelief:
     def test_relief_never_exceeds_the_surcharge_itself(self):
         """Relief cancels surcharge; it cannot reduce the slab tax below what
         the rates charge."""
-        result = old(50_00_001)
+        result = old(50_00_010)
         assert result["surcharge"] >= 0.0
         assert result["tax_on_income"] == pytest.approx(
-            calculate_old_regime_tax(50_00_001)
+            calculate_old_regime_tax(50_00_010)
         )
 
 
@@ -135,9 +135,8 @@ class TestCapitalGainsInteractions:
         """A resident whose ordinary income is below the exemption may apply
         the shortfall to gains under 111A and 112A."""
         result = new(1_00_000, capital_gains={"equity_stcg": 4_00_000})
-        # The new regime's basic exemption is 4,00,000 from FY 2025-26, so
-        # 3,00,000 of it is unused and only 1,00,000 of gain is taxed at 20%.
-        assert result["capital_gains_tax"] == pytest.approx(20_000)
+        # 2,00,000 of exemption is unused, leaving 2,00,000 taxed at 20%.
+        assert result["capital_gains_tax"] == pytest.approx(40_000)
 
     def test_surcharge_on_gains_is_capped_at_fifteen_percent(self):
         """Whatever the taxpayer's total income, tax on 111A/112/112A gains

@@ -29,7 +29,7 @@ def _extract_native(path: Path) -> str:
                 parts.append(text)
             for table in page.extract_tables() or []:
                 for row in table:
-                    cells = [str(c).strip() for c in row if c]
+                    cells = [c.strip() for c in row if c]
                     if cells:
                         parts.append(" | ".join(cells))
     return "\n".join(parts).strip()

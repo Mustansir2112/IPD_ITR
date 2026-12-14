@@ -26,12 +26,13 @@ export function PresumptiveOptIn({
         <Scale className="mt-0.5 h-4 w-4 shrink-0 text-ink-700" aria-hidden="true" />
         <div>
           <p className="text-sm font-semibold text-ink-900">
-            You qualify for presumptive taxation under Section {scheme}
+            Compare actual profit with Section {scheme}
           </p>
           <p className="mt-1 text-xs leading-relaxed text-ink-700">
             On turnover of {formatINR(gross_receipts)} you may declare a fixed
-            percentage as income instead of maintaining audited books of account.
+            percentage as income if you satisfy the scheme conditions.
           </p>
+          <p className="mt-1 text-xs text-ink-700">{interrupt.message}</p>
         </div>
       </div>
 
@@ -44,7 +45,7 @@ export function PresumptiveOptIn({
             {formatINR(presumptive_income)}
           </p>
           <p className="mt-2 text-xs text-ink-500">
-            No books of account, no tax audit. Business expenses and
+            Under this method, business expenses and
             depreciation are treated as already allowed.
           </p>
         </div>

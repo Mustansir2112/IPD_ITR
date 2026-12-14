@@ -1,4 +1,5 @@
 import { ShieldCheck } from "lucide-react";
+import { teamMode } from "../../api/client";
 import { Link } from "react-router-dom";
 
 export function Navbar({ pan }: { pan?: string | null }) {
@@ -25,15 +26,20 @@ export function Navbar({ pan }: { pan?: string | null }) {
               ITR Agent
             </span>
             <span className="mt-0.5 hidden text-[0.6875rem] font-medium text-ink-500 sm:inline">
-              Assessment Year 2026&#8209;27
+              Assessment Year 2025&#8209;26
             </span>
           </span>
         </Link>
 
+        {teamMode && (
+          <form method="post" action="/team/logout">
+            <button className="text-sm font-semibold text-accent-700">Sign out</button>
+          </form>
+        )}
         {pan && (
           <span className="tabular shrink-0 rounded-md border border-ink-200 bg-ink-50 px-2.5 py-1 text-xs font-semibold text-ink-700">
             <span className="sr-only">Permanent Account Number </span>
-            PAN {pan}
+            PAN ending {pan.slice(-4)}
           </span>
         )}
       </div>

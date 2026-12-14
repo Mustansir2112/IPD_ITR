@@ -29,6 +29,7 @@ def verify_identity(state: ITRState) -> dict:
     # itself once it has one. Listing it here would be dead code that reads as
     # working cover.
     candidates = {
+        "salary_certificate": (state.get("salary_certificate") or {}).get("employee_pan"),
         "form16_parta": form16_parta.get("employee_pan"),
         "form26as": form26as.get("pan"),
         "form16_partb": form16_partb.get("employee_pan"),
@@ -44,10 +45,10 @@ def verify_identity(state: ITRState) -> dict:
         else:
             flags.append({
                 "field": f"{source}.pan",
-                "issue": f"PAN '{raw}' is not in the format AAAAA9999A",
+                "issue": "PAN format is invalid.",
                 "severity": "warning",
             })
-            audit.append(f"n04_verify: {source} PAN '{raw}' failed format check")
+            audit.append(f"n04_verify: {source} PAN failed format check")
 
     if not valid:
         audit.append("n04_verify: no valid PAN found in any document")
@@ -67,10 +68,10 @@ def verify_identity(state: ITRState) -> dict:
     if len(distinct) > 1:
         flags.append({
             "field": "user_pan",
-            "issue": f"Documents show different PANs: {', '.join(sorted(distinct))}",
+            "issue": "Documents show different PANs.",
             "severity": "error",
         })
-        audit.append(f"n04_verify: PAN mismatch across documents {sorted(distinct)}")
+        audit.append("n04_verify: PAN mismatch across documents")
         return {
             "user_pan": user_pan,
             "identity_verified": False,
@@ -80,7 +81,7 @@ def verify_identity(state: ITRState) -> dict:
         }
 
     audit.append(
-        f"n04_verify: PAN {user_pan} verified from {', '.join(sorted(valid))}"
+        f"n04_verify: PAN verified from {', '.join(sorted(valid))}"
     )
     return {
         "user_pan": user_pan,

@@ -3,13 +3,14 @@ import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { eventsUrl, resumeSession } from "../api/client";
+import { resumeSession, teamMode } from "../api/client";
 import { DiscoveryChat } from "../components/chat/DiscoveryChat";
 import { Footer } from "../components/layout/Footer";
 import { Navbar } from "../components/layout/Navbar";
 import { AuditLog } from "../components/progress/AuditLog";
 import { PhaseTracker } from "../components/progress/PhaseTracker";
 import { ConfidenceConfirm } from "../components/results/ConfidenceConfirm";
+import { DonationReview } from "../components/results/DonationReview";
 import { PresumptiveOptIn } from "../components/results/PresumptiveOptIn";
 import { RegimeComparison } from "../components/results/RegimeComparison";
 import { Card } from "../components/ui/Card";
@@ -17,7 +18,7 @@ import { ProgressBar } from "../components/ui/ProgressBar";
 import { Spinner } from "../components/ui/Spinner";
 import { phaseLabel } from "../lib/format";
 import { useSessionStore } from "../store/useSessionStore";
-import type { SessionEvent } from "../types";
+import { useSessionEvents } from "../hooks/useSessionEvents";
 
 export function ProcessingPage() {
   const navigate = useNavigate();
@@ -33,7 +34,6 @@ export function ProcessingPage() {
   const interruptData = useSessionStore((s) => s.interruptData);
   const interruptId = useSessionStore((s) => s.interruptId);
   const chatHistory = useSessionStore((s) => s.chatHistory);
-  const updateFromSSE = useSessionStore((s) => s.updateFromSSE);
   const recordAnswer = useSessionStore((s) => s.recordAnswer);
   const markAnswered = useSessionStore((s) => s.markAnswered);
 
@@ -43,39 +43,7 @@ export function ProcessingPage() {
     if (routeSessionId) adoptSessionId(routeSessionId);
   }, [routeSessionId, adoptSessionId]);
 
-  useEffect(() => {
-    if (!routeSessionId) {
-      navigate("/", { replace: true });
-      return;
-    }
-
-    // The server holds the stream open across an interrupt, so a single
-    // EventSource covers the whole session. The browser reconnects on its own
-    // if the connection drops, and the server re-sends current state on
-    // connect, so no manual retry is needed here.
-    const source = new EventSource(eventsUrl(routeSessionId));
-
-    source.onmessage = (message) => {
-      const event = JSON.parse(message.data) as SessionEvent;
-      updateFromSSE(event);
-      if (event.status === "complete") {
-        source.close();
-        navigate(`/results/${routeSessionId}`, { replace: true });
-      }
-    };
-
-    source.onerror = () => {
-      // EventSource retries by itself; only a closed socket is terminal.
-      if (source.readyState === EventSource.CLOSED) {
-        toast.error(
-          "Lost connection to the server. Check that the backend is running, " +
-            "then reload this page to rejoin your session.",
-        );
-      }
-    };
-
-    return () => source.close();
-  }, [routeSessionId, navigate, updateFromSSE]);
+  useSessionEvents(routeSessionId);
 
   const submit = useCallback(
     async (userInput: unknown) => {
@@ -84,6 +52,7 @@ export function ProcessingPage() {
       try {
         await resumeSession(routeSessionId, userInput, interruptId);
         markAnswered(interruptId);
+        return true;
       } catch (error) {
         // A 409 means this question was already answered, which happens when a
         // reconnect replays a stale interrupt. Nothing is lost, so say so
@@ -95,6 +64,7 @@ export function ProcessingPage() {
         toast.error(
           status === 409
             ? "That question was already answered. Continuing."
+            : status === 429 ? "Server busy. Wait a minute and try again."
             : "Could not submit your answer. Please try again.",
         );
       } finally {
@@ -109,7 +79,7 @@ export function ProcessingPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
-      <main className="mx-auto grid w-full max-w-6xl flex-1 items-start gap-6 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-[17rem_1fr]">
+      <main className="mx-auto grid w-full max-w-6xl flex-1 items-start gap-6 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-[14rem_minmax(0,1fr)_16rem]">
         {/* On a phone the grid collapses to one column, and a thirteen-step
             list above the question would push what the user must answer below
             the fold. So the bar alone leads on small screens and the full step
@@ -129,7 +99,11 @@ export function ProcessingPage() {
         </aside>
 
         <section className="min-w-0 space-y-5">
-          {waiting && interruptData ? (
+          {status === "error" ? (
+            <Card title="Processing stopped">
+              <button className="btn-primary" onClick={() => navigate("/")}>Start a new session</button>
+            </Card>
+          ) : waiting && interruptData ? (
             <Card>
               {interruptData.type === "deduction_discovery" && (
                 <DiscoveryChat
@@ -137,12 +111,18 @@ export function ProcessingPage() {
                   history={chatHistory}
                   submitting={submitting}
                   onAnswer={(answer) => {
-                    recordAnswer(interruptData.question, answer);
-                    void submit(answer);
+                    void submit(answer).then((ok) => { if (ok) recordAnswer(interruptData.question, answer); });
                   }}
                 />
               )}
 
+              {interruptData.type === "donation_review" && (
+                <DonationReview
+                  interrupt={interruptData}
+                  submitting={submitting}
+                  onAnswer={(answer) => void submit(answer)}
+                />
+              )}
               {interruptData.type === "regime_selection" && (
                 <RegimeComparison
                   recommendedRegime={interruptData.recommended_regime}
@@ -179,7 +159,7 @@ export function ProcessingPage() {
               subtitle={phaseLabel(phase)}
               actions={<Spinner />}
             >
-              <AuditLog entries={auditTrail} />
+              <p className="text-sm text-ink-600">{teamMode ? "Your step is queued or running on the host laptop. Keep this tab open. Several PDFs can take a few minutes." : "Progress updates appear as each stage finishes."}</p>
             </Card>
           )}
 
@@ -196,6 +176,7 @@ export function ProcessingPage() {
             </Card>
           )}
         </section>
+        <aside className="min-w-0 lg:sticky lg:top-20"><Card title="Session activity"><AuditLog entries={auditTrail} /></Card></aside>
       </main>
       <Footer />
     </div>

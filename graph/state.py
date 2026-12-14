@@ -9,8 +9,9 @@ class ITRState(TypedDict):
 
     # -- Session --------------------------------------------------------------
     session_id: str
-    assessment_year: str                       # "2026-27"
-    financial_year: str                        # "2025-26"
+    demo_mode: bool
+    assessment_year: str                       # "2025-26"
+    financial_year: str                        # "2024-25"
     uploaded_file_paths: List[str]
 
     # -- Identity ---------------------------------------------------------------
@@ -40,6 +41,8 @@ class ITRState(TypedDict):
     net_profit: Optional[float]
     business_type: Optional[str]
     presumptive_eligible: Optional[bool]
+    presumptive_opt_in: Optional[bool]
+    presumptive_scheme: Optional[str]
     presumptive_income: Optional[float]
     pl_statement: Optional[dict]
     capital_gains: Optional[dict]
@@ -96,9 +99,10 @@ class ITRState(TypedDict):
 
 def make_initial_state(session_id: str, uploaded_file_paths: List[str]) -> dict:
     return {
+        "demo_mode":                     False,
         "session_id":                    session_id,
-        "assessment_year":               "2026-27",
-        "financial_year":                "2025-26",
+        "assessment_year":               "2025-26",
+        "financial_year":                "2024-25",
         "uploaded_file_paths":           uploaded_file_paths,
         "user_pan":                      None,
         "identity_verified":             False,
@@ -116,6 +120,8 @@ def make_initial_state(session_id: str, uploaded_file_paths: List[str]) -> dict:
         "net_profit":                    None,
         "business_type":                 None,
         "presumptive_eligible":          None,
+        "presumptive_opt_in":             None,
+        "presumptive_scheme":             None,
         "presumptive_income":            None,
         "pl_statement":                  None,
         "capital_gains":                 None,

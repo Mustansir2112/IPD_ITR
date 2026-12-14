@@ -1,12 +1,13 @@
 from langgraph.types import interrupt
 
-from agents.models import groq_fast, invoke_with_retry, response_text
 from graph.state import ITRState
+from tax.forms import candidate_form
 
 SUMMARY_KEYS = (
     "gross_total_income",
     "total_deductions",
     "taxable_income",
+    "total_income_including_gains",
     "tax_on_income",
     "rebate_87a",
     "cess",
@@ -14,22 +15,6 @@ SUMMARY_KEYS = (
     "tds_already_paid",
     "net_payable_or_refund",
 )
-
-REASON_PROMPT = """Write ONE sentence, under 45 words, telling an Indian taxpayer why the \
-{recommended} regime is better for them for FY 2025-26.
-
-The figures below are already correct. Quote them exactly. Never compute a new number \
-and never contradict these.
-
-- {recommended} regime total tax: Rs {rec_tax:,.0f}
-- {other} regime total tax: Rs {other_tax:,.0f}
-- Amount saved by choosing {recommended}: Rs {saving:,.0f}
-- Deductions that applied under the old regime: {deductions}
-
-Write plainly, address them as "you", and name the specific deductions that made the \
-difference where relevant. Output the sentence only, with no preamble or quotation marks.
-"""
-
 
 def _num(value) -> float:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
@@ -42,33 +27,8 @@ def _summary(breakdown: dict) -> dict:
     return {k: _num(breakdown.get(k)) for k in SUMMARY_KEYS}
 
 
-def _deduction_description(state: ITRState) -> str:
-    profile = state.get("deduction_profile") or {}
-    parts = []
-    labels = [
-        ("total_80c", "80C"),
-        ("nps_additional", "NPS 80CCD(1B)"),
-        ("hra_exemption_calculated", "HRA exemption"),
-        ("health_insurance_self", "80D self"),
-        ("health_insurance_parents", "80D parents"),
-        ("home_loan_interest", "home loan interest"),
-    ]
-    for key, label in labels:
-        value = _num(profile.get(key))
-        if value > 0:
-            parts.append(f"{label} Rs {value:,.0f}")
-    return ", ".join(parts) if parts else "no deductions beyond the standard deduction"
-
-
 def human_decision(state: ITRState) -> dict:
-    """Recommends a regime, then asks the user to confirm or override it.
-
-    Note on re-execution: when the graph resumes from the interrupt below,
-    LangGraph re-runs this whole function and interrupt() returns the stored
-    answer instead of pausing. The reason-generation call therefore happens
-    twice per session. It is groq_fast and sub-second, so the simplicity of
-    keeping the payload complete is worth more than saving one cheap call.
-    """
+    """Compare deterministic liabilities and interrupt for an explicit choice."""
     audit = list(state.get("audit_trail") or [])
     errors = list(state.get("errors") or [])
 
@@ -78,23 +38,18 @@ def human_decision(state: ITRState) -> dict:
     old_tax = _num(old_regime.get("total_tax_liability"))
     new_tax = _num(new_regime.get("total_tax_liability"))
 
-    recommended = "old" if old_tax <= new_tax else "new"
-    other = "new" if recommended == "old" else "old"
-    rec_tax, other_tax = (old_tax, new_tax) if recommended == "old" else (new_tax, old_tax)
-    saving = abs(other_tax - rec_tax)
+    recommended = "old" if old_tax < new_tax else "new"
+    saving = abs(old_tax - new_tax)
 
-    try:
-        reason = response_text(invoke_with_retry(groq_fast, REASON_PROMPT.format(
-            recommended=recommended, other=other, rec_tax=rec_tax,
-            other_tax=other_tax, saving=saving,
-            deductions=_deduction_description(state),
-        ))).strip().strip('"')
-    except Exception as e:
-        errors.append(f"Could not generate the regime recommendation reason: {e}")
-        reason = (
-            f"The {recommended} regime results in tax of Rs {rec_tax:,.0f} compared with "
-            f"Rs {other_tax:,.0f} under the {other} regime, saving you Rs {saving:,.0f}."
-        )
+    reason = (
+        f"Old-regime liability is Rs {old_tax:,.0f}. New-regime liability is Rs {new_tax:,.0f}. "
+        f"The difference is Rs {saving:,.0f}."
+    )
+    review = (state.get("deduction_profile") or {}).get("donation_review")
+    if review:
+        allowed = old_regime["chapter_via"]["donations_80g"]
+        reason += (f" Section 80G deduction under the old regime is Rs {allowed:,.2f}."
+                   " The new regime excludes this deduction.")
 
     audit.append(
         f"n11_human_decision: recommending {recommended} regime "
@@ -111,16 +66,10 @@ def human_decision(state: ITRState) -> dict:
         "optimization_suggestions": state.get("optimization_suggestions") or [],
     })
 
-    # The user may confirm the recommendation or consciously override it.
-    if isinstance(decision, dict):
-        chosen = str(decision.get("chosen_regime") or recommended).lower()
-        accepted = decision.get("accepted_suggestions") or []
-    else:
-        chosen = str(decision or recommended).lower()
-        accepted = []
-
-    if chosen not in ("old", "new"):
-        chosen = recommended
+    if not isinstance(decision, dict) or decision.get("chosen_regime") not in ("old", "new"):
+        raise ValueError("Choose a tax regime.")
+    chosen = decision["chosen_regime"]
+    accepted = decision.get("accepted_suggestions") or []
 
     final_breakdown = old_regime if chosen == "old" else new_regime
 
@@ -136,6 +85,11 @@ def human_decision(state: ITRState) -> dict:
         "recommended_regime": recommended,
         "recommendation_reason": reason,
         "user_chosen_regime": chosen,
+        "itr_form_type": candidate_form(
+            final_breakdown["total_income_including_gains"], state.get("capital_gains"),
+            business=state.get("taxpayer_type") in ("business", "mixed", "professional"),
+            presumptive=state.get("presumptive_opt_in") is True,
+        ),
         "user_accepted_suggestions": list(accepted),
         "final_tax_breakdown": final_breakdown,
         "errors": errors,

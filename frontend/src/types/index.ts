@@ -8,23 +8,23 @@ export type TaxpayerType = "salaried" | "business" | "professional" | "mixed";
 export type ItrFormType = "ITR-1" | "ITR-2" | "ITR-3" | "ITR-4";
 
 export type SessionStatus =
+  | "blocked"
   | "processing"
   | "waiting_for_input"
   | "complete"
   | "error";
 
-/** Four types, not three. The architecture document omits presumptive_opt_in,
- *  which nb03 raises on the business track. */
-export type InterruptType =
-  | "deduction_discovery"
-  | "regime_selection"
-  | "confidence_confirmation"
-  | "presumptive_opt_in";
+export type InterruptType = InterruptData["type"];
 
 export interface TaxBreakdown {
+  chapter_via?: { donations_80g?: number };
+  gross_salary: number;
+  business_income: number | null;
+  other_income: number;
   gross_total_income: number;
   total_deductions: number;
   taxable_income: number;
+  total_income_including_gains?: number;
   tax_on_income: number;
   rebate_87a: number;
   tax_after_rebate: number;
@@ -60,6 +60,7 @@ export interface DiscoveryInterrupt {
   type: "deduction_discovery";
   question: string;
   question_number: number;
+  demo_amount?: boolean;
   max_questions: number;
 }
 
@@ -76,6 +77,9 @@ export interface RegimeInterrupt {
 export interface ConfidenceInterrupt {
   type: "confidence_confirmation";
   fields: string[];
+  values: Record<string, string | number | null>;
+  kinds: Record<string, string>;
+  required_fields?: string[];
   message: string;
 }
 
@@ -88,7 +92,14 @@ export interface PresumptiveInterrupt {
   message: string;
 }
 
+export interface DonationInterrupt {
+  type: "donation_review";
+  reported_amount: number;
+  cash_limit: number;
+}
+
 export type InterruptData =
+  | DonationInterrupt
   | DiscoveryInterrupt
   | RegimeInterrupt
   | ConfidenceInterrupt
@@ -113,6 +124,8 @@ export interface StartSessionResponse {
 }
 
 export interface ResultsResponse {
+  can_review_donation?: boolean;
+  status: SessionStatus;
   session_id: string;
   final_outputs_ready: boolean;
   itr_form_type: ItrFormType | null;

@@ -1,19 +1,9 @@
 from graph.state import ITRState
+from tax.money import optional_amount
 
 # Rounding differences of a few rupees between documents are normal and not
 # worth alarming the taxpayer about.
 TOLERANCE = 100.0
-
-
-def _to_number(value):
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return float(value)
-    if isinstance(value, str):
-        try:
-            return float(value.replace(",", "").replace("₹", "").strip())
-        except ValueError:
-            return None
-    return None
 
 
 def reconcile_tds(state: ITRState) -> dict:
@@ -32,9 +22,9 @@ def reconcile_tds(state: ITRState) -> dict:
     form26as = state.get("form26as") or {}
 
     sources = {
-        "Form 16 Part A": _to_number(parta.get("tds_total")),
-        "Form 16 Part B": _to_number(partb.get("tds_as_per_form16")),
-        "Form 26AS": _to_number(form26as.get("total_tds_salary")),
+        "Form 16 Part A": optional_amount(parta.get("tds_total")),
+        "Form 16 Part B": optional_amount(partb.get("tds_as_per_form16")),
+        "Form 26AS": optional_amount(form26as.get("total_tds_salary")),
     }
     available = {k: v for k, v in sources.items() if v is not None}
 
@@ -59,6 +49,10 @@ def reconcile_tds(state: ITRState) -> dict:
             a, b = names[i], names[j]
             diff = abs(available[a] - available[b])
             if diff > TOLERANCE:
+                # The shortfall below is blocking. Avoid repeating it as
+                # a second, less serious warning for each Form 16 part.
+                if "Form 26AS" in (a, b) and available["Form 26AS"] < max(available[a], available[b]):
+                    continue
                 flags.append({
                     "field": "tds",
                     "issue": f"{a} shows {available[a]:,.0f} but {b} shows {available[b]:,.0f}"
@@ -81,9 +75,10 @@ def reconcile_tds(state: ITRState) -> dict:
             mismatch_amount = shortfall
             flags.append({
                 "field": "tds_credit",
-                "issue": f"Form 26AS shows {shortfall:,.0f} less TDS than Form 16. Only the "
-                         f"26AS amount can be claimed, so expect a higher tax payable. "
-                         f"Ask your employer to correct their TDS return.",
+                "issue": f"Form 16 shows Rs {highest_form16:,.0f} in salary TDS. "
+                         f"Form 26AS shows Rs {form26as_tds:,.0f}, a shortfall of Rs {shortfall:,.0f}. "
+                         "The draft uses the lower credit. Check the difference with your employer "
+                         "and upload the corrected records.",
                 "severity": "error",
             })
             audit.append(
@@ -97,7 +92,7 @@ def reconcile_tds(state: ITRState) -> dict:
     elif form26as_tds is None:
         flags.append({
             "field": "form26as",
-            "issue": "Form 26AS was not provided, so the TDS claimed could not be verified "
+            "issue": "No salary TDS figure was available from Form 26AS to verify the credit "
                      "against the department's records.",
             "severity": "warning",
         })

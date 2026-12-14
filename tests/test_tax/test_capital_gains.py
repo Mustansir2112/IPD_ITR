@@ -1,4 +1,4 @@
-"""FY 2025-26 capital gains, which the Finance (No. 2) Act 2024 split in two on
+"""FY 2024-25 capital gains, which the Finance (No. 2) Act 2024 split in two on
 23 July 2024. Every expected figure here is hand-computed from the statutory
 rates for the relevant side of that date."""
 
@@ -29,18 +29,21 @@ class TestTheDateBoundary:
 
 
 class TestEquityShortTermRates:
-    """Section 111A is a flat 20% across the whole of FY 2025-26."""
+    """15% up to 22 July, 20% from 23 July. Applying 20% to the whole year
+    over-charged a May seller by a third."""
 
-    def test_the_rate_is_twenty_percent(self):
+    def test_before_the_change_is_fifteen_percent(self):
+        assert tax_on({"equity_stcg_before_23jul": 4_00_000}) == pytest.approx(60_000)
+
+    def test_from_the_change_is_twenty_percent(self):
         assert tax_on({"equity_stcg_from_23jul": 4_00_000}) == pytest.approx(80_000)
 
-    def test_a_split_statement_gives_the_same_answer_as_an_unsplit_one(self):
-        """A broker may still print the FY 2024-25 split columns. Within
-        FY 2025-26 both sides carry 20%, so the layout cannot change the tax."""
-        split = tax_on({"equity_stcg_before_23jul": 2_00_000,
-                        "equity_stcg_from_23jul": 2_00_000})
-        unsplit = tax_on({"equity_stcg": 4_00_000})
-        assert split == unsplit == pytest.approx(80_000)
+    def test_gains_on_both_sides_are_taxed_at_their_own_rates(self):
+        result = tax_on({
+            "equity_stcg_before_23jul": 2_00_000,
+            "equity_stcg_from_23jul": 2_00_000,
+        })
+        assert result == pytest.approx(30_000 + 40_000)
 
     def test_an_unsplit_figure_falls_back_to_the_higher_rate(self):
         """An unknown date must over-state rather than under-state the tax,
@@ -60,7 +63,11 @@ class TestEquityLongTermExemptionIsAnnual:
     """Section 112A allows ONE threshold of 1,25,000 for the whole year.
     Computing the two halves independently would grant it twice."""
 
-    def test_the_rate_is_twelve_and_a_half_percent(self):
+    def test_before_the_change_is_ten_percent(self):
+        # 5,00,000 less the 1,25,000 threshold, at 10%.
+        assert tax_on({"equity_ltcg_before_23jul": 5_00_000}) == pytest.approx(37_500)
+
+    def test_from_the_change_is_twelve_and_a_half_percent(self):
         assert tax_on({"equity_ltcg_from_23jul": 5_00_000}) == pytest.approx(46_875)
 
     def test_the_threshold_is_not_given_twice_when_gains_straddle_the_date(self):
@@ -70,13 +77,15 @@ class TestEquityLongTermExemptionIsAnnual:
         })
         assert computed["section_112a_exemption_used"] == pytest.approx(1_25_000)
 
-    def test_the_threshold_is_applied_once_across_a_split_statement(self):
-        """6,00,000 of gains less one 1,25,000 threshold, all at 12.5%."""
+    def test_the_threshold_is_spent_on_the_dearer_gains_first(self):
+        """Relieving the 12.5% half before the 10% half leaves the taxpayer
+        better off, and nothing in the section dictates an order."""
         computed = compute_total_capital_gains_tax({
             "equity_ltcg_before_23jul": 3_00_000,
             "equity_ltcg_from_23jul": 3_00_000,
         })
-        assert computed["total_capital_gains_tax"] == pytest.approx(4_75_000 * 0.125)
+        # 1,75,000 at 12.5% plus the full 3,00,000 at 10%.
+        assert computed["total_capital_gains_tax"] == pytest.approx(21_875 + 30_000)
 
     def test_gains_below_the_threshold_are_not_taxed(self):
         assert tax_on({"equity_ltcg_from_23jul": 1_00_000}) == 0.0
@@ -124,10 +133,8 @@ class TestPropertyIndexationOption:
         )
         assert computed["total_capital_gains_tax"] == pytest.approx(2_50_000)
 
-    def test_property_without_the_indexed_figure_is_twelve_and_a_half_percent(self):
-        """With no indexed computation supplied there is nothing to compare,
-        so the post-amendment rate stands."""
-        assert tax_on({"property_ltcg_from_23jul": 10_00_000}) == pytest.approx(1_25_000)
+    def test_property_sold_before_the_change_is_twenty_percent_indexed(self):
+        assert tax_on({"property_ltcg_before_23jul": 10_00_000}) == pytest.approx(2_00_000)
 
 
 class TestNormalisation:
@@ -176,12 +183,13 @@ class TestBasicExemptionAgainstGains:
         assert computed["total_capital_gains_tax"] == pytest.approx(20_000 + 25_000)
         assert computed["basic_exemption_used"] == pytest.approx(1_00_000)
 
-    def test_total_gains_reflect_what_remains_taxable(self):
-        """The surcharge base is the gains left after both reliefs."""
+    def test_rate_reliefs_do_not_remove_income(self):
+        """Apply reliefs to special-rate tax while reporting the full gain."""
         computed = compute_total_capital_gains_tax(
             {"equity_ltcg_from_23jul": 5_00_000}, basic_exemption_available=50_000
         )
-        assert computed["total_gains"] == pytest.approx(5_00_000 - 1_25_000 - 50_000)
+        assert computed["total_gains"] == 5_00_000
+        assert computed["equity_ltcg_tax"] == pytest.approx((5_00_000 - 1_25_000 - 50_000) * 0.125)
 
 
 class TestGainsTaxedAtSlabRates:
@@ -209,13 +217,10 @@ class TestGainsTaxedAtSlabRates:
         from tax.regimes import compute_new_regime
         result = compute_new_regime(
             gross_salary=0.0, professional_tax=0.0, tds_paid=0.0,
-            other_income=12_00_000, capital_gains={"property_stcg": 5_00_000},
+            other_income=6_00_000, capital_gains={"property_stcg": 5_00_000},
         )
-        # 17,00,000 taxable: 20,000 + 40,000 + 60,000 + 20% of 1,00,000,
-        # which is 1,40,000, plus 4% cess. Chosen above the 12,00,000 rebate
-        # ceiling so the gain actually changes the bill.
-        assert result["gross_total_income"] == pytest.approx(17_00_000)
-        assert result["total_tax_liability"] == pytest.approx(1_45_600)
+        assert result["gross_total_income"] == pytest.approx(11_00_000)
+        assert result["total_tax_liability"] == pytest.approx(67_600)
 
     def test_slab_gains_are_reduced_by_chapter_via(self):
         """Unlike 111A and 112A gains, these DO attract Chapter VI-A."""
@@ -230,9 +235,13 @@ class TestGainsTaxedAtSlabRates:
 
 
 class TestDebtLongTermGains:
-    """Section 112, 12.5% without indexation across FY 2025-26."""
+    """Section 112, the same split as property: 20% with indexation up to
+    22 July, 12.5% without from 23 July."""
 
-    def test_the_rate_is_twelve_and_a_half_percent(self):
+    def test_before_the_change_is_twenty_percent(self):
+        assert tax_on({"debt_ltcg_before_23jul": 5_00_000}) == pytest.approx(1_00_000)
+
+    def test_from_the_change_is_twelve_and_a_half_percent(self):
         assert tax_on({"debt_ltcg_from_23jul": 5_00_000}) == pytest.approx(62_500)
 
     def test_an_unsplit_debt_gain_warns_like_the_others(self):

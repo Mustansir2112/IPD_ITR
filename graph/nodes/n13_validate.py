@@ -1,10 +1,9 @@
-import json
+from math import isclose
 
-from langgraph.types import interrupt
-
-from agents.models import invoke_with_retry, local_validate, response_text
+from tax.money import round_to_ten
 from graph.nodes.n04_verify import is_valid_pan
 from graph.state import ITRState
+from tax.donations import donation_deduction
 from tax.deductions import (
     MAX_80C,
     MAX_80CCD_1B,
@@ -21,38 +20,6 @@ CAPS = {
     "Section24b_HomeLoanInterest": MAX_SECTION_24,
 }
 
-ANOMALY_PROMPT = """You are auditing a computed Indian income tax return for FY 2025-26 \
-before it is filed.
-
-These facts are CORRECT BY CONSTRUCTION. Never flag any of them:
-- AssessmentYear is always the financial year plus one. "2026-27" is the correct
-  assessment year for financial year "2025-26". This is not a mismatch.
-- TotalIncome equals GrossTotalIncome minus TotalChapterVIA. Their being different
-  numbers is the expected result of applying deductions, not an error.
-- TotalTaxLiability of 0 is normal and correct when TotalIncome is at or below
-  Rs 5,00,000 under the old regime or Rs 12,00,000 under the new regime, because
-  the Section 87A rebate cancels the tax.
-- A RefundDue with zero tax liability is normal when TDS was already deducted.
-- Every deduction figure has already been checked against its statutory cap by a
-  separate rule engine. Do not re-check caps.
-- Nil or zero values are legitimate. Absence of a deduction is not an anomaly.
-
-Report ONLY something that is genuinely impossible or self-contradictory, such as a
-negative income, tax far larger than income, or a figure that cannot be reconciled
-with any other figure in the document.
-
-{payload}
-
-Reply with a JSON array of at most 3 objects, each with:
-  "field"    - the field name that looks wrong
-  "issue"    - one short sentence explaining what looks wrong
-  "severity" - "warning" or "error"
-
-Most returns are clean. If nothing is genuinely wrong, reply with exactly: []
-Return raw JSON only, no markdown fences and no commentary.
-"""
-
-
 def _num(value) -> float:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return float(value)
@@ -60,8 +27,7 @@ def _num(value) -> float:
 
 
 def _python_rules(state: ITRState) -> list[dict]:
-    """Deterministic checks run first and are authoritative. The local model
-    afterwards can only add advisory notes, never remove one of these."""
+    """Validate source evidence and reconcile the exported arithmetic."""
     flags = []
     payload = state.get("itr_json_payload") or {}
     filing = payload.get("FilingInformation") or {}
@@ -70,12 +36,28 @@ def _python_rules(state: ITRState) -> list[dict]:
     computation = payload.get("TaxComputation") or {}
     taxes_paid = payload.get("TaxesPaid") or {}
 
+    for channel in ("form16_parta", "form16_partb", "form26as", "salary_certificate"):
+        document = state.get(channel)
+        if not isinstance(document, dict):
+            continue
+        for year in ("assessment_year", "financial_year"):
+            if document.get(year) and document[year] != state.get(year):
+                flags.append({"field": year, "severity": "error",
+                              "issue": f"The year on {channel} differs from the supported year."})
+
+    for doc in state.get("raw_documents") or []:
+        if not doc.get("raw_text") or doc.get("classified_as") == "unknown":
+            flags.append({"field": "documents", "severity": "error",
+                          "issue": "An uploaded document could not be read or classified."})
+    if (state.get("final_tax_breakdown") or {}).get("capital_gains_dates_assumed"):
+        flags.append({"field": "capital_gains", "severity": "error",
+                      "issue": "Provide the transfer-period split for the capital gains."})
     pan = filing.get("PAN")
     if not pan:
         flags.append({"field": "PAN", "issue": "No PAN could be determined for this return.",
                       "severity": "error"})
     elif not is_valid_pan(pan):
-        flags.append({"field": "PAN", "issue": f"PAN '{pan}' is not in the format AAAAA9999A.",
+        flags.append({"field": "PAN", "issue": "PAN format is invalid.",
                       "severity": "error"})
 
     taxable = _num(computation.get("TotalIncome"))
@@ -104,64 +86,66 @@ def _python_rules(state: ITRState) -> list[dict]:
                       "issue": "Total tax liability is negative.", "severity": "error"})
 
     # A new-regime return must not carry Chapter VI-A deductions.
-    if filing.get("TaxRegimeOpted") == "NEW" and _num(via.get("TotalChapterVIA")) > 0:
+    if filing.get("TaxRegimeOpted") == "NEW" and (
+        _num(via.get("Section80CCD2")) != _num(via.get("TotalChapterVIA"))
+        or _num(via.get("TotalChapterVIA")) != _num((state.get("final_tax_breakdown") or {}).get("employer_nps"))
+        or any(_num(v) for k, v in via.items() if k not in {"TotalChapterVIA", "Section80CCD2"})
+    ):
         flags.append({"field": "DeductionsVI_A",
-                      "issue": "Chapter VI-A deductions are claimed under the new regime, "
-                               "where they are not allowed.",
+                      "issue": "New-regime deductions differ from the allowed employer NPS "
+                               "contribution.",
                       "severity": "error"})
 
-    if state.get("tds_mismatch_detected"):
-        amount = _num(state.get("tds_mismatch_amount"))
-        flags.append({"field": "tds_credit",
-                      "issue": f"Form 26AS shows {amount:,.0f} less TDS than Form 16; only the "
-                               f"26AS amount is claimable.",
-                      "severity": "warning"})
-
-    return flags
-
-
-def _parse_json_array(raw: str) -> list:
-    text = raw.strip()
-    if text.startswith("```"):
-        parts = text.split("```")
-        if len(parts) > 1:
-            text = parts[1]
-            if text.startswith("json"):
-                text = text[4:]
-    start = text.find("[")
-    if start == -1:
-        return []
-    try:
-        parsed, _ = json.JSONDecoder().raw_decode(text[start:])
-    except ValueError:
-        return []
-    return parsed if isinstance(parsed, list) else []
-
-
-def _llm_anomalies(state: ITRState) -> list[dict]:
-    payload = state.get("itr_json_payload") or {}
-    if not payload:
-        return []
-    try:
-        raw = response_text(invoke_with_retry(
-            local_validate,
-            ANOMALY_PROMPT.format(payload=json.dumps(payload, indent=2)[:6000]),
+    profile = state.get("deduction_profile") or {}
+    if filing.get("TaxRegimeOpted") == "OLD":
+        review = profile.get("donation_review")
+        selected = state.get("final_tax_breakdown") or {}
+        chapter = selected.get("chapter_via") or {}
+        claimed = _num(chapter.get("donations_80g"))
+        adjusted = _num(selected.get("gross_total_income")) - (
+            _num(chapter.get("total")) - claimed
+        )
+        if (profile.get("donations_80g") and not review
+                or claimed != donation_deduction(review, adjusted)
+                or claimed != _num(via.get("Section80G_Donations"))):
+            flags.append({"field": "80G", "severity": "error",
+                          "issue": "Review the donation and confirm its Section 80G category or exclude the claim."})
+    if state.get("capital_gains") and taxable <= 700000 and computation.get("CapitalGainsTax"):
+        flags.append({"field": "capital_gains", "severity": "error",
+                      "issue": "Special-rate gains near the rebate threshold require manual review."})
+    if "RefundOrPayable" in payload:
+        # Liability includes net surcharge (relief already deducted). The balance
+        # can legitimately be zero or a refund even for a large liability.
+        liability = _num(computation.get("TotalTaxLiability"))
+        components = sum(_num(computation.get(k)) for k in (
+            "TaxAfterRebate", "CapitalGainsTax", "Surcharge", "HealthAndEducationCess"
         ))
-    except Exception:
-        return []
-
-    flags = []
-    for item in _parse_json_array(raw)[:3]:
-        if not isinstance(item, dict) or not item.get("issue"):
-            continue
-        flags.append({
-            "field": str(item.get("field") or "unknown"),
-            "issue": str(item["issue"]),
-            # The local model's opinion is advisory only -- it can never raise
-            # an error severity that would block filing on its own.
-            "severity": "warning",
-            "source": "anomaly_model",
-        })
+        credits = _num(taxes_paid.get("TotalTaxesPaid"))
+        payments = sum(_num(taxes_paid.get(k)) for k in (
+            "TDSOnSalary", "TDSOther", "AdvanceTax", "SelfAssessmentTax"
+        ))
+        # Individual exported amounts round to paise. Four independently
+        # rounded entries can differ from their rounded sum by up to two paise.
+        # Use unrounded inputs for the final statutory rounding boundary.
+        selected = state.get("final_tax_breakdown") or {}
+        if selected:
+            net = round_to_ten(_num(selected.get("total_tax_liability"))
+                               - _num(selected.get("tds_already_paid"))
+                               - _num(selected.get("advance_tax_paid")))
+        else:
+            net = round_to_ten(liability - credits)
+        position = payload["RefundOrPayable"]
+        if not isclose(liability, components, rel_tol=0, abs_tol=0.020001):
+            flags.append({"field": "TotalTaxLiability", "severity": "error",
+                          "issue": "Tax components do not add up to the draft liability."})
+        if not isclose(credits, payments, rel_tol=0, abs_tol=0.005):
+            flags.append({"field": "TotalTaxesPaid", "severity": "error",
+                          "issue": "Tax payments do not add up to the draft credit."})
+        if (position.get("NetTaxPayable") != max(0, net)
+                or position.get("RefundDue") != max(0, -net)
+                or position.get("Status") != ("PAYABLE" if net > 0 else "REFUND" if net < 0 else "NIL")):
+            flags.append({"field": "RefundOrPayable", "severity": "error",
+                          "issue": "The final balance does not match liability less tax credits."})
     return flags
 
 
@@ -170,49 +154,13 @@ def validate_output(state: ITRState) -> dict:
     errors = list(state.get("errors") or [])
     flags = list(state.get("validation_flags") or [])
 
-    new_flags = _python_rules(state) + _llm_anomalies(state)
+    new_flags = _python_rules(state)
     flags.extend(new_flags)
 
     error_count = sum(1 for f in new_flags if f.get("severity") == "error")
     audit.append(
         f"n13_validate: {len(new_flags)} new flag(s), {error_count} of them errors"
     )
-
-    low_conf = state.get("low_confidence_fields") or []
-    already_confirmed = state.get("user_confirmed_low_confidence", False)
-
-    # Bug 3 guard. low_confidence_fields stays populated after the user
-    # confirms, so without this flag the node would re-interrupt forever.
-    if low_conf and not already_confirmed:
-        audit.append(f"n13_validate: asking the user to confirm {len(low_conf)} low-confidence field(s)")
-        confirmed = interrupt({
-            "type": "confidence_confirmation",
-            "fields": low_conf,
-            "message": "Please verify these extracted values before we finalise your ITR.",
-        })
-
-        corrections = confirmed if isinstance(confirmed, dict) else {}
-        if corrections:
-            audit.append(f"n13_validate: user corrected {len(corrections)} value(s)")
-            for field, value in corrections.items():
-                flags.append({
-                    "field": str(field),
-                    "issue": f"Value confirmed by the taxpayer as {value}.",
-                    "severity": "info",
-                })
-        else:
-            audit.append("n13_validate: user confirmed the extracted values as-is")
-
-        return {
-            "user_confirmed_low_confidence": True,
-            "validation_flags": flags,
-            "errors": errors,
-            "audit_trail": audit,
-            "current_phase": "validated",
-        }
-
-    if low_conf:
-        audit.append("n13_validate: low-confidence fields already confirmed, not asking again")
 
     return {
         "validation_flags": flags,

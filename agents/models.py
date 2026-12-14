@@ -4,25 +4,40 @@ import time
 from langchain_groq import ChatGroq
 from langchain_google_genai import ChatGoogleGenerativeAI
 
-from config import settings
+from config import OLLAMA_ORIGIN, settings
 
-groq_large = ChatGroq(model=settings.GROQ_LARGE_MODEL, temperature=0, api_key=settings.GROQ_API_KEY)
-groq_fast = ChatGroq(model=settings.GROQ_FAST_MODEL, temperature=0, api_key=settings.GROQ_API_KEY)
+def _groq(model):
+    if settings.APP_MODE == "live" and settings.GROQ_API_KEY:
+        return ChatGroq(model=model, temperature=0, api_key=settings.GROQ_API_KEY,
+                        timeout=30, max_retries=0)
+    return None
 
-gemini_flash = ChatGoogleGenerativeAI(model=settings.GEMINI_FLASH_MODEL, temperature=0, google_api_key=settings.GOOGLE_API_KEY)
-gemini_pro = ChatGoogleGenerativeAI(model=settings.GEMINI_PRO_MODEL, temperature=0, google_api_key=settings.GOOGLE_API_KEY)
 
-OLLAMA_AVAILABLE = True
+def _google(model):
+    if settings.APP_MODE == "live" and settings.GOOGLE_API_KEY:
+        return ChatGoogleGenerativeAI(model=model, temperature=0, google_api_key=settings.GOOGLE_API_KEY,
+                                      timeout=30, max_retries=0)
+    return None
 
-try:
-    from langchain_ollama import ChatOllama
 
-    local_classify = ChatOllama(model=settings.LOCAL_CLASSIFY_MODEL, temperature=0, keep_alive=0)
-    local_validate = ChatOllama(model=settings.LOCAL_VALIDATE_MODEL, temperature=0, keep_alive=0)
-except Exception:
-    OLLAMA_AVAILABLE = False
-    local_classify = groq_fast
-    local_validate = groq_fast
+groq_large = _groq(settings.GROQ_LARGE_MODEL)
+groq_fast = _groq(settings.GROQ_FAST_MODEL)
+gemini_flash = _google(settings.GEMINI_FLASH_MODEL)
+gemini_pro = _google(settings.GEMINI_PRO_MODEL)
+
+from langchain_ollama import ChatOllama
+
+def _local(**options):
+    return ChatOllama(model=settings.LOCAL_CLASSIFY_MODEL, base_url=OLLAMA_ORIGIN,
+                      temperature=0, keep_alive="5m" if settings.APP_MODE == "team" else 0,
+                      client_kwargs={"timeout": 90, "trust_env": False}, **options)
+
+
+local_classify = _local()
+local_interview = _local(num_predict=160, num_ctx=4096) if settings.APP_MODE == "team" else None
+profile_reader = (_local(format="json", num_predict=650, num_ctx=4096)
+                  if settings.APP_MODE == "team" else groq_large)
+activity_reader = profile_reader if settings.APP_MODE == "team" else groq_fast
 
 
 _RETRY_DELAY = re.compile(r"retryDelay['\"]?\s*:\s*['\"]?(\d+(?:\.\d+)?)")
@@ -52,6 +67,8 @@ def invoke_with_retry(llm, prompt, max_attempts: int = 3):
     Anything that is not a rate limit is raised immediately -- retrying a bad
     request or a missing model just wastes the user's time.
     """
+    if llm is None:
+        raise RuntimeError("Model provider is not configured.")
     for attempt in range(max_attempts):
         try:
             return llm.invoke(prompt)

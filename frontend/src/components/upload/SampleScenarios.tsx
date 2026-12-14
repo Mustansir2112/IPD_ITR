@@ -25,6 +25,12 @@ const SCENARIOS = [
     detail: "Profit and loss account and bank statement. Turnover of 72,00,000.",
     files: ["business_profit_loss.pdf", "business_bank_statement.pdf"],
   },
+  {
+    id: "correction", icon: UserRound, title: "Extraction review",
+    who: "Priya Sharma, Mumbai",
+    detail: "In offline demo mode, supply the missing gross salary from the sample Form 16.",
+    files: ["correction_form16.pdf", "salaried_form26as.pdf"],
+  },
 ] as const;
 
 export function SampleScenarios({

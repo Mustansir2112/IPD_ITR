@@ -72,7 +72,7 @@ export const useSessionStore = create<SessionState>((set) => ({
         // re-running after a resume; never let the bar travel backwards.
         percent: Math.max(state.percent, event.percent),
         status: event.status,
-        auditTrail: mergeAudit(state.auditTrail, event.audit_trail),
+        auditTrail: event.audit_trail,
         errors: event.errors,
         // Suppress an interrupt the user has already answered so the form does
         // not flash back up while the graph is resuming.
@@ -98,17 +98,8 @@ export const useSessionStore = create<SessionState>((set) => ({
       results,
       auditTrail: results.audit_trail,
       errors: results.errors,
-      status: results.final_outputs_ready ? "complete" : "processing",
+      status: results.status,
     }),
 
   reset: () => set({ ...initialState }),
 }));
-
-/** The stream carries only the last few audit entries, so they are appended
- *  rather than replaced, and duplicates from overlapping windows dropped. */
-function mergeAudit(existing: string[], incoming: string[]): string[] {
-  if (incoming.length === 0) return existing;
-  const seen = new Set(existing);
-  const additions = incoming.filter((entry) => !seen.has(entry));
-  return additions.length > 0 ? [...existing, ...additions] : existing;
-}

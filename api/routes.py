@@ -3,11 +3,16 @@ import json
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
+from weakref import WeakValueDictionary
+
+from api.answers import validate_answer
+from api.uploads import save_uploads
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from langchain_core.runnables import RunnableConfig
+from langgraph.graph import START
 from langgraph.types import Command
 
 from api.schemas import (
@@ -19,7 +24,7 @@ from api.schemas import (
     percent_for,
 )
 from config import settings
-from graph.builder import graph
+from graph.builder import get_graph
 from graph.state import make_initial_state
 from storage.checkpointer import close_checkpointer
 
@@ -31,14 +36,46 @@ POLL_INTERVAL = 0.3
 _running_tasks: dict[str, asyncio.Task] = {}
 
 
+_locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+_run_failures: dict[str, str] = {}
+# Team runs release the slot at every human interrupt. Reading a checkpoint
+# and downloading a completed draft never compete for the GPU.
+_team_slot = asyncio.Semaphore(1)
+
+
+def _schedule(session_id, command):
+    config = _config(session_id)
+
+    async def run():
+        try:
+            if settings.APP_MODE == "team":
+                async with _team_slot:
+                    await get_graph().ainvoke(command, config=config)
+            else:
+                await get_graph().ainvoke(command, config=config)
+        except Exception:
+            message = "Processing stopped. Check the documents and start a new session."
+            _run_failures[session_id] = message
+            await get_graph().aupdate_state(config, {"errors": [message], "current_phase": "error"},
+                                      as_node="n14_generate_outputs")
+            _run_failures.pop(session_id, None)
+        finally:
+            _running_tasks.pop(session_id, None)
+
+    _running_tasks[session_id] = asyncio.create_task(run())
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     yield
-    for task in _running_tasks.values():
+    tasks = list(_running_tasks.values())
+    for task in tasks:
         if not task.done():
             task.cancel()
     # aiosqlite runs a worker thread that outlives the event loop unless the
     # connection is closed here, which surfaces as "Event loop is closed".
+    await asyncio.gather(*tasks, return_exceptions=True)
+    get_graph.cache_clear()
     await close_checkpointer()
 
 
@@ -70,7 +107,7 @@ def _pending_interrupt(snapshot) -> tuple[dict | None, str | None]:
         for item in getattr(task, "interrupts", ()) or ():
             value = getattr(item, "value", None)
             if isinstance(value, dict):
-                identifier = getattr(item, "interrupt_id", None) or getattr(item, "id", None)
+                identifier = getattr(item, "id", None)
                 return value, (str(identifier) if identifier else None)
     return None, None
 
@@ -80,6 +117,10 @@ def _interrupt_payload(snapshot) -> dict | None:
 
 
 def _derive_status(values: dict, interrupt_data: dict | None) -> str:
+    if values.get("current_phase") == "error":
+        return "error"
+    if values.get("current_phase") == "validation_blocked":
+        return "blocked"
     if interrupt_data:
         return "waiting_for_input"
     if values.get("final_outputs_ready"):
@@ -90,16 +131,24 @@ def _derive_status(values: dict, interrupt_data: dict | None) -> str:
 
 
 def _build_event(snapshot) -> dict:
-    values = snapshot.values or {}
+    values: dict = snapshot.values or {}
     interrupt_data, interrupt_id = _pending_interrupt(snapshot)
+    session_id = values.get("session_id")
+    if session_id in _run_failures or values.get("assessment_year") != "2025-26":
+        values = {**values, "current_phase": "error", "errors": ["Start a new session for AY 2025–26."]}
+    if session_id in _running_tasks or values.get("current_phase") in ("error", "validation_blocked"):
+        interrupt_data, interrupt_id = None, None
     phase = values.get("current_phase", "initialized")
+    if (_derive_status(values, interrupt_data) == "processing" and session_id not in _running_tasks):
+        values = {**values, "current_phase": "error"}
+        phase = "error"
     return {
         "phase": phase,
         "percent": percent_for(phase),
         "status": _derive_status(values, interrupt_data),
-        # Only the tail is streamed; the full trail is available from /results.
-        "audit_trail": (values.get("audit_trail") or [])[-3:],
-        "errors": values.get("errors") or [],
+        "audit_trail": values.get("audit_trail") or [],
+        "errors": (["Processing stopped. Check the documents and start a new session."]
+                   if phase == "error" else []),
         "interrupt_data": interrupt_data,
         "interrupt_id": interrupt_id,
     }
@@ -122,43 +171,17 @@ async def start_session(files: list[UploadFile] = File(...)):
 
     session_id = str(uuid.uuid4())
     session_dir = Path(settings.UPLOAD_DIR) / session_id
-    session_dir.mkdir(parents=True, exist_ok=True)
-
-    saved_paths: list[str] = []
-    for upload in files:
-        name = Path(upload.filename or "document.pdf").name
-        if not name.lower().endswith(".pdf"):
-            raise HTTPException(status_code=400, detail=f"{name} is not a PDF.")
-        destination = session_dir / name
-        destination.write_bytes(await upload.read())
-        saved_paths.append(str(destination))
+    saved_paths = await save_uploads(files, session_dir)
 
     initial_state = make_initial_state(session_id, saved_paths)
+    initial_state["demo_mode"] = settings.APP_MODE == "demo"
     config = _config(session_id)
 
     # Persist the initial state before returning so the event stream has
     # something to report the moment the frontend connects.
-    await graph.aupdate_state(config, initial_state)
+    await get_graph().aupdate_state(config, initial_state, as_node=START)
 
-    async def _run():
-        try:
-            await graph.ainvoke(initial_state, config=config)
-        except asyncio.CancelledError:
-            raise
-        except Exception as e:
-            # Surface the failure through state so the event stream reports it
-            # instead of the run appearing to hang forever.
-            try:
-                snapshot = await graph.aget_state(config)
-                existing = list((snapshot.values or {}).get("errors") or [])
-            except Exception:
-                existing = []
-            await graph.aupdate_state(
-                config,
-                {"errors": existing + [f"Processing failed: {e}"], "current_phase": "error"},
-            )
-
-    _running_tasks[session_id] = asyncio.create_task(_run())
+    _schedule(session_id, None)
 
     return StartSessionResponse(
         session_id=session_id, status="started", files_received=len(saved_paths)
@@ -177,14 +200,17 @@ async def stream_events(session_id: str):
     """
     config = _config(session_id)
 
+    if not (await get_graph().aget_state(config)).values:
+        raise HTTPException(404, "Unknown session.")
+
     async def generator():
         last_signature = None
         try:
             while True:
                 try:
-                    snapshot = await graph.aget_state(config)
-                except Exception as e:
-                    yield f"data: {json.dumps({'status': 'error', 'errors': [str(e)], 'phase': 'error', 'percent': 0, 'audit_trail': [], 'interrupt_data': None})}\n\n"
+                    snapshot = await get_graph().aget_state(config)
+                except Exception:
+                    yield f"data: {json.dumps({'status': 'error', 'errors': ['Session storage unavailable.'], 'phase': 'error', 'percent': 0, 'audit_trail': [], 'interrupt_data': None, 'interrupt_id': None})}\n\n"
                     return
 
                 event = _build_event(snapshot)
@@ -192,15 +218,17 @@ async def stream_events(session_id: str):
                 # -- phase alone would miss a second discovery question, which
                 # leaves the same phase in place.
                 signature = (
+                    event["interrupt_id"],
                     event["phase"],
                     event["status"],
                     json.dumps(event["interrupt_data"], sort_keys=True, default=str),
                     len(event["errors"]),
+                    len(event["audit_trail"]),
                 )
                 if signature != last_signature:
                     yield f"data: {json.dumps(event, default=str)}\n\n"
                     last_signature = signature
-                    if event["status"] in ("complete", "error"):
+                    if event["status"] in ("complete", "blocked", "error"):
                         return
 
                 await asyncio.sleep(POLL_INTERVAL)
@@ -226,56 +254,66 @@ async def resume_session(session_id: str, body: ResumeRequest):
     background and its progress arrives over the event stream.
     """
     config = _config(session_id)
-    snapshot = await graph.aget_state(config)
-    if not (snapshot.values or {}):
-        raise HTTPException(status_code=404, detail="Unknown session.")
-
-    pending, pending_id = _pending_interrupt(snapshot)
-    if not pending:
-        raise HTTPException(
-            status_code=409, detail="This session is not currently waiting for input."
-        )
-
-    # Reject an answer aimed at a question that has already been answered.
-    # /resume returns as soon as the background task is created, so a client
-    # that reconnects in that window sees the old interrupt again; without this
-    # check the stale answer would be consumed by the *next* question instead.
-    if body.interrupt_id and pending_id and body.interrupt_id != pending_id:
-        raise HTTPException(
-            status_code=409,
-            detail="This answer refers to a question that has already been answered.",
-        )
-
-    async def _resume():
+    lock = _locks.setdefault(session_id, asyncio.Lock())
+    async with lock:
+        snapshot = await get_graph().aget_state(config)
+        if not snapshot.values:
+            raise HTTPException(404, "Unknown session.")
+        event = _build_event(snapshot)
+        if event["status"] != "waiting_for_input" or body.interrupt_id != event["interrupt_id"]:
+            raise HTTPException(409, "This question is no longer waiting for an answer.")
         try:
-            await graph.ainvoke(Command(resume=body.user_input), config=config)
-        except asyncio.CancelledError:
-            raise
-        except Exception as e:
-            try:
-                current = await graph.aget_state(config)
-                existing = list((current.values or {}).get("errors") or [])
-            except Exception:
-                existing = []
-            await graph.aupdate_state(
-                config,
-                {"errors": existing + [f"Resume failed: {e}"], "current_phase": "error"},
-            )
-
-    _running_tasks[session_id] = asyncio.create_task(_resume())
+            answer = validate_answer(event["interrupt_data"], body.user_input)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        _schedule(session_id, Command(resume={body.interrupt_id: answer}))
     return ResumeResponse(session_id=session_id, status="resumed")
+
+
+def _can_review_donation(values: dict) -> bool:
+    errors = {flag.get("field") for flag in values.get("validation_flags", [])
+              if flag.get("severity") == "error"}
+    return (values.get("current_phase") == "validation_blocked"
+            and values.get("assessment_year") == "2025-26" and errors == {"80G"}
+            and bool((values.get("deduction_profile") or {}).get("donations_80g")))
+
+
+@app.post("/sessions/{session_id}/review-donation", response_model=ResumeResponse)
+async def reopen_donation_review(session_id: str):
+    """Resume a previously blocked draft from its reconciled sources."""
+    config = _config(session_id)
+    async with _locks.setdefault(session_id, asyncio.Lock()):
+        snapshot = await get_graph().aget_state(config)
+        values = snapshot.values
+        if not values:
+            raise HTTPException(404, "Unknown session.")
+        if session_id in _running_tasks or not _can_review_donation(values):
+            raise HTTPException(409, "This draft is unavailable for donation review.")
+        await get_graph().aupdate_state(config, {
+            "validation_flags": [f for f in values["validation_flags"] if f.get("field") != "80G"],
+            "old_regime": None, "new_regime": None, "final_tax_breakdown": None,
+            "recommended_regime": None, "recommendation_reason": None, "user_chosen_regime": None,
+            "optimization_suggestions": [], "user_accepted_suggestions": [],
+            "itr_json_payload": None, "payment_amount": None, "final_outputs_ready": False,
+            "current_phase": "reconciliation_done",
+        }, as_node="n08_reconcile_tds")
+        _schedule(session_id, None)
+    return ResumeResponse(session_id=session_id)
 
 
 @app.get("/sessions/{session_id}/results", response_model=ResultsResponse)
 async def get_results(session_id: str):
-    snapshot = await graph.aget_state(_config(session_id))
+    snapshot = await get_graph().aget_state(_config(session_id))
     values = snapshot.values or {}
     if not values:
         raise HTTPException(status_code=404, detail="Unknown session.")
 
+    status = _build_event(snapshot)["status"]
     return ResultsResponse(
+        can_review_donation=_can_review_donation(values),
         session_id=session_id,
-        final_outputs_ready=bool(values.get("final_outputs_ready")),
+        status=status,
+        final_outputs_ready=status == "complete" and bool(values.get("final_outputs_ready")),
         itr_form_type=values.get("itr_form_type"),
         taxpayer_type=values.get("taxpayer_type"),
         user_pan=values.get("user_pan"),
@@ -288,10 +326,10 @@ async def get_results(session_id: str):
         optimization_suggestions=values.get("optimization_suggestions") or [],
         user_accepted_suggestions=values.get("user_accepted_suggestions") or [],
         validation_flags=values.get("validation_flags") or [],
-        itr_json_payload=values.get("itr_json_payload"),
+        itr_json_payload=values.get("itr_json_payload") if status == "complete" else None,
         audit_trail=values.get("audit_trail") or [],
         payment_amount=values.get("payment_amount"),
-        errors=values.get("errors") or [],
+        errors=_build_event(snapshot)["errors"],
     )
 
 
@@ -304,6 +342,11 @@ async def download_artifact(session_id: str, artifact: str):
     if artifact not in artifacts:
         raise HTTPException(status_code=400, detail="Artifact must be 'json' or 'pdf'.")
 
+    snapshot = await get_graph().aget_state(_config(session_id))
+    if not snapshot.values:
+        raise HTTPException(404, "Unknown session.")
+    if _build_event(snapshot)["status"] != "complete" or not snapshot.values.get("final_outputs_ready"):
+        raise HTTPException(409, "Draft artifacts are unavailable for this session.")
     filename, media_type = artifacts[artifact]
     path = Path(settings.OUTPUT_DIR) / filename
     if not path.exists():
@@ -315,6 +358,9 @@ async def download_artifact(session_id: str, artifact: str):
 @app.get("/health", response_model=HealthResponse)
 async def health():
     import httpx
+
+    if settings.APP_MODE == "demo":
+        return HealthResponse(status="demo", groq=False, gemini=False, ollama=False)
 
     ollama_up = False
     models: list[str] = []
@@ -346,7 +392,7 @@ async def health():
                     )
                     if response.status_code == 404:
                         retired.append(model)
-                    elif response.status_code in (401, 403):
+                    elif not response.is_success:
                         # A rejected key is a different failure from a retired
                         # model, and must not be reported as one.
                         groq_ok = False
@@ -354,7 +400,7 @@ async def health():
         except Exception:
             # Network trouble is not evidence that a model was decommissioned,
             # so leave both lists alone rather than raising a false alarm.
-            pass
+            groq_ok = False
 
     if retired:
         groq_ok = False

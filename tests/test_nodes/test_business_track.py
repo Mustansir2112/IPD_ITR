@@ -37,7 +37,7 @@ class TestPresumptiveComputation:
         """44AD: ₹50 lakh turnover declared at 8% gives ₹4 lakh of income."""
         result = compute_business_tax(business_state(
             gross_receipts=50_00_000,
-            presumptive_eligible=True,
+            presumptive_eligible=True, presumptive_opt_in=True,
             presumptive_income=4_00_000,
         ))
         assert result["old_regime"]["gross_total_income"] == pytest.approx(4_00_000)
@@ -59,15 +59,15 @@ class TestIncomeIsNeverSilentlyZero:
     explanation. Income must either be found, estimated with a warning, or
     flagged as an error -- never quietly zero."""
 
-    def test_receipts_without_profit_are_estimated_and_flagged(self):
+    def test_receipts_without_profit_block_the_draft(self):
         result = compute_business_tax(business_state(
             gross_receipts=30_00_000,
             presumptive_eligible=False,
             net_profit=None,
         ))
-        assert result["old_regime"]["gross_total_income"] == pytest.approx(2_40_000)
-        warnings = [f for f in result["validation_flags"] if f["severity"] == "warning"]
-        assert warnings, "an estimated income must be disclosed to the taxpayer"
+        assert result["old_regime"]["business_income"] == 0
+        assert any(f["field"] == "business_income" and f["severity"] == "error"
+                   for f in result["validation_flags"])
 
     def test_no_income_at_all_raises_a_blocking_error(self):
         result = compute_business_tax(business_state(
@@ -79,7 +79,7 @@ class TestIncomeIsNeverSilentlyZero:
     def test_a_real_computation_carries_no_blocking_error(self):
         result = compute_business_tax(business_state(
             gross_receipts=45_00_000,
-            presumptive_eligible=True,
+            presumptive_eligible=True, presumptive_opt_in=True,
             presumptive_income=22_50_000,
         ))
         blocking = [f for f in result["validation_flags"] if f["severity"] == "error"]
@@ -144,7 +144,7 @@ class TestMixedTaxpayer:
     def test_salary_is_added_to_business_income(self):
         result = compute_business_tax(business_state(
             taxpayer_type="mixed",
-            presumptive_eligible=True,
+            presumptive_eligible=True, presumptive_opt_in=True,
             presumptive_income=22_50_000,
             form16_partb={"gross_salary": 8_00_000, "professional_tax": 2_400},
         ))
@@ -180,7 +180,7 @@ class TestKeywordFallbackClassifier:
 TURNOVER_REPORT_TEXT = """BUSINESS TURNOVER REPORT
 Entity: Verdant Traders
 GSTIN: 27AAAAA0000A1Z5
-Month (FY 2025-26) Revenue Expenses
+Month (FY 2024-25) Revenue Expenses
 Apr 779,000 457,382
 Mar 392,000 259,393
 TOTAL 6,842,000 4,739,299"""

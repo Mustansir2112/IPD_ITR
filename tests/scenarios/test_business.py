@@ -1,4 +1,4 @@
-"""BUSINESS TRACK -- end-to-end scenarios, FY 2025-26 / AY 2026-27.
+"""BUSINESS TRACK -- end-to-end scenarios, FY 2024-25 / AY 2025-26.
 
 Each scenario states the taxpayer, the working, and the expected figures. Every
 number below was computed by hand from the Act first and only then asserted.
@@ -74,7 +74,7 @@ class TestScenario1PresumptiveTrader:
     def test_presumptive_income_is_what_gets_taxed(self):
         result = compute_business_tax(business_state(
             gross_receipts=72_00_000, digital_receipts=68_00_000,
-            cash_receipts=4_00_000, presumptive_eligible=True,
+            cash_receipts=4_00_000, presumptive_eligible=True, presumptive_opt_in=True,
             presumptive_income=4_40_000,
         ))
         assert result["old_regime"]["gross_total_income"] == pytest.approx(4_40_000)
@@ -85,25 +85,19 @@ class TestScenario1PresumptiveTrader:
         whole bill under either regime."""
         result = compute_business_tax(business_state(
             gross_receipts=72_00_000, digital_receipts=68_00_000,
-            cash_receipts=4_00_000, presumptive_eligible=True,
+            cash_receipts=4_00_000, presumptive_eligible=True, presumptive_opt_in=True,
             presumptive_income=4_40_000,
         ))
         assert result["old_regime"]["total_tax_liability"] == pytest.approx(0.0)
         assert result["new_regime"]["total_tax_liability"] == pytest.approx(0.0)
 
     def test_declaring_actual_profit_instead_costs_real_money(self):
-        """The same business declaring its true 18,00,000 pays 1,66,400 under
-        the new regime. That gap is what the opt-in question is asking about.
-
-        The profit had to rise for this scenario to keep working: at the old
-        9,50,000 the new regime's 12,00,000 rebate ceiling now covers it
-        entirely, so opting out would have cost nothing and the question would
-        have had no answer worth giving."""
+        """18 lakh gives 1.4 lakh of tax up to 15 lakh, plus 90,000 and cess."""
         result = compute_business_tax(business_state(
             gross_receipts=72_00_000, presumptive_eligible=False, net_profit=18_00_000,
         ))
         assert result["old_regime"]["gross_total_income"] == pytest.approx(18_00_000)
-        assert result["new_regime"]["total_tax_liability"] == pytest.approx(1_66_400)
+        assert result["new_regime"]["total_tax_liability"] == pytest.approx(2_39_200)
         assert result["itr_form_type"] == "ITR-3"
 
 
@@ -132,7 +126,7 @@ class TestScenario2PresumptiveProfessional:
         10,00,000 = 4,12,500, plus 4% cess = 4,29,000."""
         result = compute_business_tax(business_state(
             taxpayer_type="professional", business_type="medical",
-            gross_receipts=40_00_000, presumptive_eligible=True,
+            gross_receipts=40_00_000, presumptive_eligible=True, presumptive_opt_in=True,
             presumptive_income=20_00_000,
         ))
         assert result["old_regime"]["total_tax_liability"] == pytest.approx(4_29_000)
@@ -186,7 +180,7 @@ class TestScenario4MixedTaxpayer:
     def test_salary_and_business_income_are_both_counted(self):
         result = compute_business_tax(business_state(
             taxpayer_type="mixed", business_type="technical_consultancy",
-            gross_receipts=12_00_000, presumptive_eligible=True,
+            gross_receipts=12_00_000, presumptive_eligible=True, presumptive_opt_in=True,
             presumptive_income=6_00_000,
             form16_partb={"gross_salary": 8_00_000},
         ))
@@ -196,7 +190,7 @@ class TestScenario4MixedTaxpayer:
         """Section 16(ia) is a salary deduction. Letting it reduce business
         profit too would under-declare income."""
         result = compute_business_tax(business_state(
-            taxpayer_type="mixed", presumptive_eligible=True,
+            taxpayer_type="mixed", presumptive_eligible=True, presumptive_opt_in=True,
             presumptive_income=6_00_000,
             form16_partb={"gross_salary": 8_00_000},
         ))

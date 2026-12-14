@@ -1,4 +1,3 @@
-import { TrendingUp } from "lucide-react";
 
 import { formatINR } from "../../lib/format";
 import type { OptimizationSuggestion } from "../../types";
@@ -14,27 +13,16 @@ export function OptimizationPanel({
   if (suggestions.length === 0) {
     return (
       <p className="text-sm text-ink-500">
-        No unused deduction capacity was found. You have claimed everything
-        available to you this year.
+        No planning suggestions were generated for this computation.
       </p>
     );
   }
 
-  const totalSaving = suggestions.reduce(
-    (sum, suggestion) => sum + (suggestion.additional_tax_saved ?? 0),
-    0,
-  );
-
   return (
     <div>
-      {totalSaving > 0 && (
-        <p className="mb-4 flex items-center gap-2 text-sm text-ink-700">
-          <TrendingUp className="h-4 w-4 text-refund-text" aria-hidden="true" />
-          Investing the gaps below could save up to{" "}
-          <span className="font-semibold text-ink-900">{formatINR(totalSaving)}</span>{" "}
-          next year.
-        </p>
-      )}
+      <p className="mb-4 text-sm text-ink-700">
+        Estimates use this assessment year’s deduction rules. Eligibility and the chosen regime affect any saving.
+      </p>
 
       <ul className="space-y-3">
         {suggestions.map((suggestion) => (
@@ -52,7 +40,7 @@ export function OptimizationPanel({
               {suggestion.additional_tax_saved != null &&
                 suggestion.additional_tax_saved > 0 && (
                   <span className="tabular shrink-0 text-sm font-semibold text-refund-text">
-                    saves {formatINR(suggestion.additional_tax_saved)}
+                    est. {formatINR(suggestion.additional_tax_saved)}
                   </span>
                 )}
             </div>

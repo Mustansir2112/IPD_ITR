@@ -1,12 +1,13 @@
 import json
 import re
+from time import monotonic
 from pathlib import Path
 
 import httpx
 
-from config import settings
+from config import OLLAMA_ORIGIN, settings
 
-OLLAMA_URL = "http://localhost:11434/api/generate"
+OLLAMA_URL = OLLAMA_ORIGIN + "/api/generate"
 
 _THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL)
 
@@ -42,6 +43,30 @@ def _parse_first_json_object(raw: str) -> dict:
     return parsed if isinstance(parsed, dict) else {}
 
 
+def _read_extraction(lines, deadline: float) -> dict:
+    """Finish a plain JSON response before NuExtract starts repeating it."""
+    text = ""
+    for line in lines:
+        if monotonic() >= deadline:
+            return {}
+        if not line:
+            continue
+        chunk = json.loads(line)
+        if chunk.get("error"):
+            return {}
+        token = chunk.get("response", "")
+        text += token
+        # Wait for the full response if there is a preamble, in particular
+        # a reasoning block that may itself contain a JSON object.
+        if "}" in token and text.lstrip().startswith("{"):
+            fields = _parse_first_json_object(text)
+            if fields:
+                return fields
+        if chunk.get("done"):
+            return _parse_first_json_object(text)
+    return {}
+
+
 def extract_with_nuextract(raw_text: str, template_path: Path) -> dict:
     """Calls NuExtract3 via the raw Ollama API.
 
@@ -63,19 +88,21 @@ def extract_with_nuextract(raw_text: str, template_path: Path) -> dict:
     )
 
     try:
-        resp = httpx.post(
+        deadline = monotonic() + 180
+        with httpx.stream(
+            "POST",
             OLLAMA_URL,
             json={
                 "model": settings.NUEXTRACT_MODEL,
                 "prompt": prompt,
-                "stream": False,
+                "stream": True,
                 "raw": True,          # CRITICAL: prevents double template wrapping
                 "keep_alive": "5m",   # stays loaded across the ingestion phase
                 "options": {"temperature": 0},
             },
-            timeout=180.0,
-        )
-        resp.raise_for_status()
-        return _parse_first_json_object(resp.json()["response"])
+            timeout=180.0, trust_env=False,
+        ) as resp:
+            resp.raise_for_status()
+            return _read_extraction(resp.iter_lines(), deadline)
     except Exception:
         return {}

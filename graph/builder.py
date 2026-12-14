@@ -1,5 +1,8 @@
+from functools import lru_cache
+
 from langgraph.graph import END, StateGraph
 
+from graph.audit import audited
 from graph.nodes.business.nb01_classify_business import classify_business
 from graph.nodes.business.nb02_parse_financials import parse_financials
 from graph.nodes.business.nb03_check_presumptive import check_presumptive
@@ -19,6 +22,8 @@ from graph.nodes.n11_human_decision import human_decision
 from graph.nodes.n12_generate_json import generate_json
 from graph.nodes.n13_validate import validate_output
 from graph.nodes.n14_generate_outputs import generate_outputs
+from graph.nodes.review_extraction import review_extraction
+from graph.nodes.review_donation import review_donation
 from graph.state import ITRState
 from storage.checkpointer import get_checkpointer
 
@@ -53,32 +58,15 @@ def _route_business_discovery(state: ITRState) -> str:
 
 
 def _route_after_reconcile(state: ITRState) -> str:
-    """Every track passes through n08 -- it only compares TDS figures and writes
-    validation flags, never a tax computation, so it is harmless where there is
-    no Form 16 and genuinely useful for a mixed taxpayer who has one.
-
-    n09 is the salary-only computation, so only the salaried track may run it.
-    The business and mixed tracks already have their liability from nb04, and
-    n09 would overwrite that with a figure excluding all business income.
-    """
+    """Select the final computation after the deduction profile and TDS checks."""
     taxpayer_type = state.get("taxpayer_type") or "salaried"
     if taxpayer_type in ("business", "professional", "mixed"):
-        return "n10_optimize"
+        return "nb04_compute_business"
     return "n09_compute_taxes"
 
 
-def _route_validate(state: ITRState) -> str:
-    """n13 interrupts inside the node when it needs the user to confirm
-    low-confidence fields. Routing back into n13 lets it re-run with
-    user_confirmed_low_confidence set, which is what stops the loop."""
-    has_low_confidence = bool(state.get("low_confidence_fields"))
-    already_confirmed = state.get("user_confirmed_low_confidence", False)
-    if has_low_confidence and not already_confirmed:
-        return "n13_validate"
-    return "n14_generate_outputs"
-
-
-def build_graph():
+@lru_cache(maxsize=1)
+def get_graph():
     # pyrefly rejects every TypedDict against StateGraph's StateT bound,
     # including a minimal three-field one, so this is a checker limitation
     # rather than a problem with ITRState -- a TypedDict is LangGraph's own
@@ -86,32 +74,38 @@ def build_graph():
     # pyrefly: ignore [bad-specialization]
     b = StateGraph(ITRState)
 
+    def add(name, operation):
+        b.add_node(name, audited(name, operation))
+
     # -- Nodes ---------------------------------------------------------------
-    b.add_node("n01_ingest", ingest_documents)
-    b.add_node("n02_classify", classify_documents)
-    b.add_node("n03_parse", parse_documents)
-    b.add_node("n04_verify", verify_identity)
-    b.add_node("nb01_classify_business", classify_business)
-    b.add_node("n05_select_form", select_itr_form)
-    b.add_node("n06_discover_deductions", discover_deductions)
-    b.add_node("nb02_parse_financials", parse_financials)
-    b.add_node("nb03_check_presumptive", check_presumptive)
-    b.add_node("nb04_compute_business", compute_business_tax)
-    b.add_node("nb05_business_discovery", business_discovery)
-    b.add_node("n07_build_profile", build_deduction_profile)
-    b.add_node("n08_reconcile_tds", reconcile_tds)
-    b.add_node("n09_compute_taxes", compute_taxes)
-    b.add_node("n10_optimize", optimize_taxes)
-    b.add_node("n11_human_decision", human_decision)
-    b.add_node("n12_generate_json", generate_json)
-    b.add_node("n13_validate", validate_output)
-    b.add_node("n14_generate_outputs", generate_outputs)
+    add("n01_ingest", ingest_documents)
+    add("n02_classify", classify_documents)
+    add("n03_parse", parse_documents)
+    add("review_extraction", review_extraction)
+    add("n04_verify", verify_identity)
+    add("nb01_classify_business", classify_business)
+    add("n05_select_form", select_itr_form)
+    add("n06_discover_deductions", discover_deductions)
+    add("nb02_parse_financials", parse_financials)
+    add("nb03_check_presumptive", check_presumptive)
+    add("nb04_compute_business", compute_business_tax)
+    add("nb05_business_discovery", business_discovery)
+    add("n07_build_profile", build_deduction_profile)
+    add("n08_reconcile_tds", reconcile_tds)
+    add("review_donation", review_donation)
+    add("n09_compute_taxes", compute_taxes)
+    add("n10_optimize", optimize_taxes)
+    add("n11_human_decision", human_decision)
+    add("n12_generate_json", generate_json)
+    add("n13_validate", validate_output)
+    add("n14_generate_outputs", generate_outputs)
 
     # -- Entry and common ingestion -------------------------------------------
     b.set_entry_point("n01_ingest")
     b.add_edge("n01_ingest", "n02_classify")
     b.add_edge("n02_classify", "n03_parse")
-    b.add_edge("n03_parse", "n04_verify")
+    b.add_edge("n03_parse", "review_extraction")
+    b.add_edge("review_extraction", "n04_verify")
     b.add_edge("n04_verify", "nb01_classify_business")
 
     # -- Track router ---------------------------------------------------------
@@ -137,8 +131,7 @@ def build_graph():
 
     # -- Business track -- nb04 has an explicit incoming edge, not floating ----
     b.add_edge("nb02_parse_financials", "nb03_check_presumptive")
-    b.add_edge("nb03_check_presumptive", "nb04_compute_business")
-    b.add_edge("nb04_compute_business", "nb05_business_discovery")
+    b.add_edge("nb03_check_presumptive", "nb05_business_discovery")
     b.add_conditional_edges(
         "nb05_business_discovery",
         _route_business_discovery,
@@ -151,32 +144,23 @@ def build_graph():
     # -- Both tracks merge at n07 and share TDS reconciliation, then split so
     #    only the salaried track runs the salary-only tax computation ---------
     b.add_edge("n07_build_profile", "n08_reconcile_tds")
+    b.add_edge("n08_reconcile_tds", "review_donation")
     b.add_conditional_edges(
-        "n08_reconcile_tds",
+        "review_donation",
         _route_after_reconcile,
         {
             "n09_compute_taxes": "n09_compute_taxes",
-            "n10_optimize": "n10_optimize",
+            "nb04_compute_business": "nb04_compute_business",
         },
     )
+    b.add_edge("nb04_compute_business", "n10_optimize")
     b.add_edge("n09_compute_taxes", "n10_optimize")
 
     # -- Common completion ----------------------------------------------------
     b.add_edge("n10_optimize", "n11_human_decision")
     b.add_edge("n11_human_decision", "n12_generate_json")
     b.add_edge("n12_generate_json", "n13_validate")
-    b.add_conditional_edges(
-        "n13_validate",
-        _route_validate,
-        {
-            "n13_validate": "n13_validate",
-            "n14_generate_outputs": "n14_generate_outputs",
-        },
-    )
+    b.add_edge("n13_validate", "n14_generate_outputs")
     b.add_edge("n14_generate_outputs", END)
 
     return b.compile(checkpointer=get_checkpointer())
-
-
-# Compiled once at module load and imported by api/routes.py.
-graph = build_graph()

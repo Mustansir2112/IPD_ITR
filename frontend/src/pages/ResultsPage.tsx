@@ -2,7 +2,7 @@ import { AlertCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { getResults } from "../api/client";
+import { getResults, reopenDonationReview } from "../api/client";
 import { Footer } from "../components/layout/Footer";
 import { Navbar } from "../components/layout/Navbar";
 import { DownloadButtons } from "../components/results/DownloadButtons";
@@ -24,6 +24,21 @@ export function ResultsPage() {
   const updateFromResults = useSessionStore((s) => s.updateFromResults);
   const [loading, setLoading] = useState(!results);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reopening, setReopening] = useState(false);
+  const setSessionId = useSessionStore((s) => s.setSessionId);
+
+  async function reviewDonation() {
+    if (!sessionId || reopening) return;
+    setReopening(true);
+    try {
+      await reopenDonationReview(sessionId);
+      setSessionId(sessionId);
+      navigate(`/processing/${sessionId}`, { replace: true });
+    } catch {
+      setLoadError("Could not reopen the donation review. Refresh to check the session.");
+      setReopening(false);
+    }
+  }
 
   useEffect(() => {
     if (sessionId) adoptSessionId(sessionId);
@@ -40,7 +55,7 @@ export function ResultsPage() {
       .then((data) => {
         if (cancelled) return;
         updateFromResults(data);
-        if (!data.final_outputs_ready) {
+        if (!data.final_outputs_ready && data.status !== "blocked") {
           // Reached here before the graph finished -- most often a bookmarked
           // link opened mid-run. Send them back to watch it complete.
           navigate(`/processing/${sessionId}`, { replace: true });
@@ -54,7 +69,7 @@ export function ResultsPage() {
             : undefined;
         setLoadError(
           status === 404
-            ? "This session no longer exists. Sessions are kept in memory and are lost when the server restarts."
+            ? "This session no longer exists. Start a new session to prepare another draft."
             : "Could not load your results. Check that the backend is running.",
         );
       })
@@ -90,7 +105,7 @@ export function ResultsPage() {
     );
   }
 
-  if (loading || !results) {
+  if (loading || !results || results.session_id !== sessionId || (!results.final_outputs_ready && results.status !== "blocked")) {
     return (
       <div className="flex min-h-screen flex-col">
         <Navbar />
@@ -103,51 +118,44 @@ export function ResultsPage() {
     );
   }
 
+  if (results.status === "blocked" || results.validation_flags.some((flag) => flag.severity === "error")) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        <Navbar />
+        <main className="mx-auto w-full max-w-2xl flex-1 space-y-5 px-4 py-8">
+          <div className="rounded-xl border border-payable-border bg-payable-bg p-5">
+            <div className="flex items-center gap-3 text-payable-text">
+              <AlertCircle size={18} aria-hidden="true" />
+              <h1 className="text-lg font-semibold">Validation blocked the draft</h1>
+            </div>
+            <p className="mt-2 text-sm text-ink-700">
+              {results.can_review_donation
+                ? "Review the donation in this session. You can also continue without a Section 80G claim."
+                : "Review the issues below and start a new session with the corrected information."}
+            </p>
+          </div>
+          <Card title="Validation checks"><ValidationFlags flags={results.validation_flags} /></Card>
+          {results.can_review_donation ? (
+            <button className="btn-primary" disabled={reopening} onClick={reviewDonation}>
+              {reopening ? "Opening review…" : "Review donation"}
+            </button>
+          ) : (
+            <button className="btn-primary" onClick={() => navigate("/")}>Start a new session</button>
+          )}
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
   const breakdown = results.final_tax_breakdown;
   const position = positionOf(breakdown?.net_payable_or_refund);
   const headlineAmount = Math.abs(breakdown?.net_payable_or_refund ?? 0);
-
-  // An error-severity flag means the return cannot be filed as it stands --
-  // most often because the uploaded document was not a tax document at all and
-  // no PAN or income could be read. Saying "your return is ready" above a
-  // confident-looking set of zeroes would be actively misleading, so the page
-  // leads with the problem instead.
-  const blocking = results.validation_flags.filter((f) => f.severity === "error");
-  const isBlocked = blocking.length > 0;
 
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar pan={results.user_pan} />
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 py-6 sm:px-6 sm:py-8">
-        {isBlocked && (
-          <div className="flex gap-3 rounded-xl border border-payable-border bg-payable-bg px-4 py-3.5 shadow-card">
-            <AlertCircle
-              className="mt-0.5 h-5 w-5 shrink-0 text-payable-text"
-              aria-hidden="true"
-            />
-            <div>
-              <p className="text-sm font-semibold text-payable-text">
-                This return is not ready to file
-              </p>
-              <ul className="mt-1.5 space-y-1">
-                {blocking.map((flag, index) => (
-                  <li key={index} className="text-xs leading-relaxed text-payable-text">
-                    {flag.issue}
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-2 text-xs text-payable-text/90">
-                This usually means the documents uploaded were not the ones
-                expected. Check that you uploaded your Form 16, Form 26AS or a
-                profit and loss statement, and start again.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* The headline result, given the weight it deserves: this single
-            figure is what the taxpayer opened the page to see, and a bordered
-            box in the corner of a header row was not carrying it. */}
         <section
           className={`overflow-hidden rounded-xl border shadow-lift ${
             position === "payable"
@@ -160,7 +168,7 @@ export function ResultsPage() {
           <div className="flex flex-wrap items-end justify-between gap-6 px-5 py-5 sm:px-6 sm:py-6">
             <div className="min-w-0">
               <h1 className="text-xl font-semibold tracking-tight text-ink-900">
-                {isBlocked ? "We could not complete your return" : "Your return is ready"}
+                Your draft computation is ready
               </h1>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {results.itr_form_type && (
@@ -206,7 +214,7 @@ export function ResultsPage() {
         {breakdown && (
           <Card
             title="Tax computation"
-            subtitle={`Filed under the ${regimeLabel(results.user_chosen_regime)}`}
+            subtitle={`Computed under the ${regimeLabel(results.user_chosen_regime)}`}
           >
             <TaxBreakdown breakdown={breakdown} />
           </Card>
@@ -225,7 +233,7 @@ export function ResultsPage() {
           </Card>
         )}
 
-        <Card title="Ways to pay less tax next year">
+        <Card title="Deduction planning estimates">
           <OptimizationPanel
             suggestions={results.optimization_suggestions}
             accepted={results.user_accepted_suggestions}
@@ -236,7 +244,7 @@ export function ResultsPage() {
           {/* Sidebar: what to do next, and the evidence. Sticky so the
               downloads stay reachable while the taxpayer reads the figures. */}
           <div className="space-y-5 lg:sticky lg:top-20">
-            {sessionId && (
+            {sessionId && results.final_outputs_ready && (
               <Card title="Download your documents" emphasis>
                 <DownloadButtons sessionId={sessionId} />
               </Card>

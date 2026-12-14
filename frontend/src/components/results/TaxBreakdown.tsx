@@ -53,13 +53,26 @@ export function TaxBreakdown({ breakdown }: { breakdown: Breakdown }) {
           muted
         />
       )}
-      <Row label="Gross total income" value={formatINR(breakdown.gross_total_income)} />
+      <Row label="Gross salary" value={formatINR(breakdown.gross_salary)} />
+      {breakdown.business_income != null && (
+        <Row label="Business income" value={formatINR(breakdown.business_income)} />
+      )}
+      <Row label="Other sources" value={formatINR(breakdown.other_income)} />
+      <Row label="Ordinary income before deductions" value={formatINR(breakdown.gross_total_income)} />
+      {!!breakdown.chapter_via?.donations_80g && (
+        <Row label="Included in deductions · Section 80G" value={formatINR(breakdown.chapter_via.donations_80g)} muted />
+      )}
       <Row
         label="Total deductions"
         value={formatDeduction(breakdown.total_deductions)}
         muted
       />
-      <Row label="Taxable income" value={formatINR(breakdown.taxable_income)} strong />
+      <Row label="Income taxed at slab rates" value={formatINR(breakdown.taxable_income)} strong />
+
+      {breakdown.total_income_including_gains != null &&
+        breakdown.total_income_including_gains !== breakdown.taxable_income && (
+          <Row label="Total income including gains" value={formatINR(breakdown.total_income_including_gains)} strong />
+        )}
 
       <p className="eyebrow mt-5">Tax on that income</p>
       <div className="mt-1">

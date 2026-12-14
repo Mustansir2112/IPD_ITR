@@ -1,4 +1,4 @@
-"""SALARIED TRACK -- end-to-end scenarios, FY 2025-26 / AY 2026-27.
+"""SALARIED TRACK -- end-to-end scenarios, FY 2024-25 / AY 2025-26.
 
 Each scenario states the taxpayer, the working, and the expected figures. Every
 number below was computed by hand from the Act first and only then asserted, so
@@ -40,7 +40,7 @@ from graph.state import ITRState, make_initial_state
 #       tax 62,420.80 including cess
 #   Taxable income (NEW, only the 75,000 standard deduction)
 #                                                       14,25,000
-#       tax 97,500 including cess
+#       tax 1,30,000 including cess
 #   TDS per Form 26AS                                    1,10,000
 #
 #   The old regime wins by 35,079.20. Under FY 2024-25 rules the new regime
@@ -92,7 +92,7 @@ class TestScenario1PriyaSharma:
     def test_new_regime_figures(self):
         new = compute_taxes(priya_sharma())["new_regime"]
         assert new["taxable_income"] == pytest.approx(14_25_000)
-        assert new["total_tax_liability"] == pytest.approx(97_500)
+        assert new["total_tax_liability"] == pytest.approx(1_30_000)
 
     def test_the_old_regime_is_the_cheaper_choice_here(self):
         """With a full deduction set at this income the old regime wins by
@@ -107,7 +107,7 @@ class TestScenario1PriyaSharma:
     def test_tds_is_credited_and_a_refund_is_due(self):
         old = compute_taxes(priya_sharma())["old_regime"]
         assert old["tds_already_paid"] == pytest.approx(1_10_000)
-        assert old["net_payable_or_refund"] == pytest.approx(-47_579.20)
+        assert old["net_payable_or_refund"] == pytest.approx(-47_580)
 
     def test_this_taxpayer_files_itr_1(self):
         """Salary only, under 50 lakh, no capital gains."""
@@ -168,13 +168,10 @@ class TestScenario2RefundCase:
         assert old["taxable_income"] == pytest.approx(4_92_600)
         assert old["total_tax_liability"] == pytest.approx(0.0)
 
-    def test_both_regimes_reach_nil_so_the_full_tds_comes_back(self):
-        """Under FY 2025-26 the new regime's 12,00,000 rebate ceiling covers
-        this taxpayer too, so the choice of regime no longer changes the
-        outcome -- the refund is identical either way."""
+    def test_only_old_regime_reaches_nil(self):
         result = compute_taxes(arun_menon())
         assert result["old_regime"]["total_tax_liability"] == pytest.approx(0.0)
-        assert result["new_regime"]["total_tax_liability"] == pytest.approx(0.0)
+        assert result["new_regime"]["total_tax_liability"] == pytest.approx(33_800)
 
     def test_the_taxpayer_is_owed_a_refund(self):
         """A negative net figure is a refund. All 62,000 of TDS comes back."""
@@ -220,10 +217,10 @@ class TestScenario3SeniorWithCapitalGains:
         assert old["chapter_via"]["interest_deduction"] == pytest.approx(50_000)
 
     def test_equity_gains_are_taxed_at_their_own_special_rates(self):
-        """FY 2025-26 carries one rate set: LTCG at 12.5% above the 1,25,000
-        threshold, STCG at 20%. 75,000 at 12.5% plus 1,00,000 at 20%."""
+        """Pre-July LTCG above the annual threshold is taxed at 10%.
+        Post-change STCG on 1,00,000 is taxed at 20%."""
         old = compute_taxes(senior_with_gains())["old_regime"]
-        assert old["capital_gains_tax"] == pytest.approx(9_375 + 20_000)
+        assert old["capital_gains_tax"] == pytest.approx(7_500 + 20_000)
 
     def test_interest_is_taxed_as_income_not_only_deducted(self):
         """72,000 of interest is income first and an 80TTB deduction second.

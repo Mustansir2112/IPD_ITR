@@ -7,9 +7,7 @@ from tax.deductions import (
     PRESUMPTIVE_44ADA_MAX_RECEIPTS_DIGITAL,
     PRESUMPTIVE_44ADA_RATE,
     PRESUMPTIVE_CASH_PROPORTION_LIMIT,
-    compute_chapter_via_deductions,
 )
-from tax.slabs import apply_cess, apply_rebate_87a, calculate_new_regime_tax, calculate_old_regime_tax
 
 # Section 44ADA specified professions (those listed under Section 44AA(1)).
 _44ADA_SPECIFIED_PROFESSIONS = {

@@ -1,4 +1,4 @@
-"""Full regime computations. FY 2025-26 / AY 2026-27.
+"""Full regime computations. FY 2024-25 / AY 2025-26.
 
 The order below is the order the Act prescribes, and it matters:
 
@@ -27,6 +27,8 @@ from tax.deductions import (
     compute_chapter_via_deductions,
     standard_deduction_allowed,
 )
+from tax.money import round_to_ten
+from tax.donations import donation_deduction
 from tax.hra import calculate_hra_exemption
 from tax.slabs import (
     CESS_RATE,
@@ -85,10 +87,11 @@ def _finalise(
     capital_gains_tax = cg["total_capital_gains_tax"]
     special_income = cg["total_gains"]
 
-    tax_on_income = slab_tax_fn(taxable_income)
 
     # Total income for rate and rebate purposes includes the gains.
-    total_income = taxable_income + special_income
+    total_income = round_to_ten(taxable_income + special_income)
+    taxable_income = max(0.0, total_income - special_income)
+    tax_on_income = slab_tax_fn(taxable_income)
 
     tax_after_rebate = apply_rebate_87a(
         tax_on_income, taxable_income, regime, total_income=total_income
@@ -127,6 +130,8 @@ def _finalise(
         "employer_nps": 0.0,
         "chapter_via": {},
         "gross_total_income": gross_total_income,
+        "special_rate_income": special_income,
+        "total_income_including_gains": total_income,
         "total_deductions": total_deductions,
         "taxable_income": taxable_income,
         "tax_on_income": tax_on_income,
@@ -144,7 +149,7 @@ def _finalise(
         "total_tax_liability": total_tax_liability,
         "tds_already_paid": tds_paid,
         "advance_tax_paid": advance_tax,
-        "net_payable_or_refund": total_tax_liability - tds_paid - advance_tax,
+        "net_payable_or_refund": round_to_ten(total_tax_liability - tds_paid - advance_tax),
     }
     if extra:
         result.update(extra)
@@ -185,11 +190,17 @@ def compute_old_regime(
 
     deductions = dict(deductions or {})
     deductions["employer_nps_deductible"] = compute_80ccd_2(
-        employer_nps_contribution, gross_salary, "old", government_employee
+        employer_nps_contribution, basic_salary, "old", government_employee
     )
     chapter_via = compute_chapter_via_deductions(deductions)
+    # Compute the qualifying limit after other deductions, excluding special-rate gains.
+    ordinary_income = gross_total_income + slab_taxed_gains(capital_gains or {})
+    adjusted_income = ordinary_income - chapter_via["total"]
+    donation = donation_deduction(deductions.get("donation_review"), adjusted_income)
+    chapter_via["donations_80g"] = donation
+    chapter_via["total"] += donation
     # Chapter VI-A can reduce income to nil but never below it.
-    total_deductions = min(chapter_via["total"], gross_total_income)
+    total_deductions = min(chapter_via["total"], ordinary_income)
 
     return _finalise(
         regime="old",
@@ -203,6 +214,7 @@ def compute_old_regime(
         extra={
             "hra_exemption": hra_exemption,
             "standard_deduction": standard_deduction,
+            "salary_income": salary_income,
             "professional_tax": prof_tax,
             "chapter_via": chapter_via,
         },
@@ -218,12 +230,13 @@ def compute_new_regime(
     capital_gains: dict | None = None,
     age_bracket: str | None = None,
     employer_nps_contribution: float = 0.0,
+    basic_salary: float = 0.0,
 ) -> dict:
     """Section 115BAC. No HRA exemption, no Chapter VI-A except 80CCD(2), and
     professional tax under section 16(iii) is not deductible either.
 
     80CCD(2) is the one that was missing: the employer's NPS contribution is
-    deductible here up to 14% of salary for every employee from FY 2025-26,
+    deductible here up to 14% of salary for every employee from FY 2024-25,
     government or not. Omitting it over-taxed anyone whose employer contributes.
 
     professional_tax is accepted so both regimes take the same arguments, and
@@ -233,7 +246,7 @@ def compute_new_regime(
     """
     del professional_tax
     standard_deduction = standard_deduction_allowed(gross_salary, STANDARD_DEDUCTION_NEW)
-    employer_nps = compute_80ccd_2(employer_nps_contribution, gross_salary, "new")
+    employer_nps = compute_80ccd_2(employer_nps_contribution, basic_salary, "new")
 
     salary_income = max(0.0, (gross_salary or 0.0) - standard_deduction)
     gross_total_income = salary_income + max(0.0, other_income or 0.0)
@@ -250,6 +263,7 @@ def compute_new_regime(
         advance_tax=advance_tax,
         extra={
             "standard_deduction": standard_deduction,
+            "salary_income": salary_income,
             "employer_nps": employer_nps,
         },
     )

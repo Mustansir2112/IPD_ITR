@@ -1,7 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { getHealth } from "../../api/client";
+import { getHealth, teamMode } from "../../api/client";
 import type { HealthResponse } from "../../types";
 
 /** Warns before an upload rather than after a broken run.
@@ -24,6 +24,14 @@ export function SystemStatus() {
     };
   }, []);
 
+  if (teamMode) return (
+    <div className="mb-4 rounded-lg bg-ink-50 p-4 text-sm text-ink-800">
+      <strong>{unreachable ? "Ask the host to check the server." : "Private team test"}</strong>
+      <p>Use fictional answers and up to three supplied PDFs. The laptop processes one step at a time.</p>
+      <a className="font-semibold underline" href="/team/samples.zip">Download test PDFs and expected results</a>
+    </div>
+  );
+
   if (unreachable) {
     return (
       <Banner
@@ -32,6 +40,10 @@ export function SystemStatus() {
       />
     );
   }
+
+  if (health?.status === "demo") return (
+    <Banner title="Offline demonstration" detail="Use the bundled examples. Extraction and interview responses are simulated. Tax calculation, choices and downloads run locally." />
+  );
 
   if (!health || health.status === "ok") return null;
 

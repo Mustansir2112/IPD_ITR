@@ -1,4 +1,4 @@
-# FY 2026-27 / AY 2026-27 deduction caps. Change here for a new Finance Bill year.
+# FY 2024-25 / AY 2025-26 deduction caps. Change here for a new Finance Bill year.
 
 # Standard deduction u/s 16(ia) applies to SALARY income only (never to
 # business or professional income). Finance (No. 2) Act 2024 raised it to
@@ -38,8 +38,8 @@ LIMIT_80CCD_2_OLD_REGIME_GOVERNMENT = 0.14
 
 REBATE_87A_OLD_INCOME_LIMIT = 5_00_000
 REBATE_87A_OLD_MAX = 12_500
-REBATE_87A_NEW_INCOME_LIMIT = 12_00_000
-REBATE_87A_NEW_MAX = 60_000
+REBATE_87A_NEW_INCOME_LIMIT = 7_00_000
+REBATE_87A_NEW_MAX = 25_000
 
 CESS_RATE = 0.04
 
@@ -106,7 +106,6 @@ def compute_chapter_via_deductions(deductions: dict) -> dict:
     health_insurance_parents = min(deductions.get("health_insurance_parents", 0.0) or 0.0, parents_cap)
 
     home_loan_interest = min(deductions.get("home_loan_interest", 0.0) or 0.0, MAX_SECTION_24)
-    donations_80g = deductions.get("donations_80g", 0.0) or 0.0
 
     # 80TTA and 80TTB are alternatives, never both. A senior citizen gets the
     # larger 80TTB, which also covers deposit interest; everyone else gets
@@ -134,7 +133,6 @@ def compute_chapter_via_deductions(deductions: dict) -> dict:
         + health_insurance_self
         + health_insurance_parents
         + home_loan_interest
-        + donations_80g
         + interest_deduction
         + education_loan_interest
         + employer_nps
@@ -146,7 +144,6 @@ def compute_chapter_via_deductions(deductions: dict) -> dict:
         "health_insurance_self": health_insurance_self,
         "health_insurance_parents": health_insurance_parents,
         "home_loan_interest": home_loan_interest,
-        "donations_80g": donations_80g,
         "education_loan_interest": education_loan_interest,
         "interest_deduction": interest_deduction,
         "interest_section": interest_section,

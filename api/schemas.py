@@ -23,9 +23,10 @@ PHASE_TO_PERCENT: dict[str, int] = {
     "complete": 100,
 }
 
-SessionStatus = Literal["processing", "waiting_for_input", "complete", "error"]
+SessionStatus = Literal["processing", "waiting_for_input", "complete", "blocked", "error"]
 
 InterruptType = Literal[
+    "donation_review",
     "deduction_discovery",
     "regime_selection",
     "confidence_confirmation",
@@ -40,21 +41,8 @@ class StartSessionResponse(BaseModel):
 
 
 class ResumeRequest(BaseModel):
-    """The body of POST /sessions/{id}/resume.
-
-    user_input is deliberately untyped: it carries a plain string for a
-    discovery answer, {"chosen_regime": ..., "accepted_suggestions": [...]} for
-    a regime decision, {"opt_in": bool} for presumptive taxation, and a mapping
-    of corrected values for a confidence confirmation.
-
-    interrupt_id should be echoed back from the event that asked the question.
-    It is optional for convenience, but sending it is strongly recommended: it
-    is what stops a reconnecting client from answering the same question twice
-    and having the duplicate consumed by the following question.
-    """
-
-    user_input: Any = None
-    interrupt_id: Optional[str] = None
+    user_input: Any
+    interrupt_id: str = Field(min_length=1, max_length=128, pattern=r"^[a-zA-Z0-9_-]+$")
 
 
 class ResumeResponse(BaseModel):
@@ -82,8 +70,10 @@ class ValidationFlag(BaseModel):
 
 
 class ResultsResponse(BaseModel):
+    can_review_donation: bool = False
     session_id: str
     final_outputs_ready: bool
+    status: SessionStatus
     itr_form_type: Optional[str] = None
     taxpayer_type: Optional[str] = None
     user_pan: Optional[str] = None

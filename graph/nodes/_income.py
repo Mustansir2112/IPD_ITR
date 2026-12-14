@@ -10,15 +10,11 @@ Centralised here so n05, n09 and nb04 cannot drift apart on it.
 from graph.state import ITRState
 
 
+from tax.money import optional_amount
+
+
 def _num(value) -> float:
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return float(value)
-    if isinstance(value, str):
-        try:
-            return float(value.replace(",", "").replace("₹", "").strip())
-        except ValueError:
-            return 0.0
-    return 0.0
+    return optional_amount(value) or 0.0
 
 
 def _annualise_certificate(certificate: dict) -> tuple[float, str]:
@@ -109,8 +105,8 @@ def derive_tds(state: ITRState) -> tuple[float, str, bool]:
     # field failed to extract is still a truthy dict -- treating that as
     # authoritative returned zero credit AND suppressed the warning that would
     # have told the taxpayer why.
-    from_26as = _num(form26as.get("total_tds_salary"))
-    if from_26as > 0:
+    from_26as = optional_amount(form26as.get("total_tds_salary"))
+    if from_26as is not None:
         return from_26as, "Form 26AS", True
 
     from_form16 = max(

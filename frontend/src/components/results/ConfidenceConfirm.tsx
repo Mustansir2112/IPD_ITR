@@ -32,20 +32,16 @@ export function ConfidenceConfirm({
   submitting,
 }: {
   interrupt: ConfidenceInterrupt;
-  onConfirm: (corrections: Record<string, number>) => void;
+  onConfirm: (corrections: Record<string, string>) => void;
   submitting: boolean;
 }) {
   const [values, setValues] = useState<Record<string, string>>({});
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    // Only send fields the user actually corrected. An untouched field means
-    // "the extracted value was right", which the backend treats as confirmed.
-    const corrections: Record<string, number> = {};
-    for (const [key, raw] of Object.entries(values)) {
-      const parsed = Number(raw.replace(/[^0-9.-]/g, ""));
-      if (raw.trim() !== "" && Number.isFinite(parsed)) corrections[key] = parsed;
-    }
+    const corrections = Object.fromEntries(
+      Object.entries(values).filter(([, raw]) => raw.trim() !== ""),
+    );
     onConfirm(corrections);
   }
 
@@ -71,12 +67,14 @@ export function ConfidenceConfirm({
               <p className="text-sm font-medium text-ink-900">
                 {readableField(field)}
               </p>
-              <p className="text-xs text-ink-500">{sourceOf(field)}</p>
+              <p className="text-xs text-ink-500">{sourceOf(field)} · Extracted value: {interrupt.values[field] ?? "Missing"}</p>
             </div>
             <input
-              inputMode="numeric"
+              type={interrupt.kinds[field] === "number" ? "number" : "text"}
+              required={interrupt.required_fields?.includes(field)}
+              min="0" step="0.01"
               aria-label={`Corrected amount for ${readableField(field)} from ${sourceOf(field)}`}
-              placeholder="Correct amount"
+              placeholder="Correct value"
               value={values[field] ?? ""}
               onChange={(e) =>
                 setValues((current) => ({ ...current, [field]: e.target.value }))

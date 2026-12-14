@@ -23,8 +23,8 @@ export function DownloadButtons({ sessionId }: { sessionId: string }) {
     {
       artifact: "json" as const,
       Icon: FileJson,
-      label: "ITR JSON",
-      hint: "Upload to the income tax portal",
+      label: "Computation JSON",
+      hint: "Draft for review",
     },
     {
       artifact: "pdf" as const,

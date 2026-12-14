@@ -1,4 +1,5 @@
 from config import settings
+from tax.deductions import STANDARD_DEDUCTION_NEW, STANDARD_DEDUCTION_OLD
 
 MISSING_FIELD_PENALTY = 0.15
 PLAUSIBILITY_PENALTY = 0.10
@@ -52,12 +53,12 @@ def _plausibility_failures(result: dict) -> list[str]:
     # A Form 16 shows whichever regime the employer used for TDS, so either
     # standard deduction is legitimate -- only flag a third value.
     std = _as_number(result.get("standard_deduction"))
-    valid_std = (settings.STANDARD_DEDUCTION_OLD, settings.STANDARD_DEDUCTION_NEW)
+    valid_std = (STANDARD_DEDUCTION_OLD, STANDARD_DEDUCTION_NEW)
     if std is not None and std not in valid_std:
         failures.append(
             f"standard_deduction is {std:.0f}, expected "
-            f"{settings.STANDARD_DEDUCTION_OLD} (old regime) or "
-            f"{settings.STANDARD_DEDUCTION_NEW} (new regime)"
+            f"{STANDARD_DEDUCTION_OLD} (old regime) or "
+            f"{STANDARD_DEDUCTION_NEW} (new regime)"
         )
 
     # A salary certificate that names no income figure at all is not usable as

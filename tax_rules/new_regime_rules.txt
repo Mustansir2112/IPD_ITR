@@ -1,14 +1,14 @@
-NEW TAX REGIME RULES UNDER SECTION 115BAC - FINANCIAL YEAR 2025-26 / ASSESSMENT YEAR 2026-27
+NEW TAX REGIME RULES UNDER SECTION 115BAC - FINANCIAL YEAR 2024-25 / ASSESSMENT YEAR 2025-26
 
 The new tax regime under Section 115BAC offers lower slab rates in exchange for giving up almost every exemption and deduction. Since FY 2023-24 it is the default regime, which means a taxpayer who files without making an explicit choice is taxed under the new regime automatically. A taxpayer who wants the old regime must actively opt for it.
 
-New regime slab rates for FY 2025-26 are: nil tax on total income up to Rs 4,00,000; 5 percent on the portion from Rs 4,00,001 to Rs 8,00,000; 10 percent on the portion from Rs 8,00,001 to Rs 12,00,000; 15 percent on the portion from Rs 12,00,001 to Rs 16,00,000; 20 percent on the portion from Rs 16,00,001 to Rs 20,00,000; 25 percent on the portion from Rs 20,00,001 to Rs 24,00,000; and 30 percent on income above Rs 24,00,000.
+New regime slab rates for FY 2024-25 are: nil tax on total income up to Rs 3,00,000; 5 percent on the portion from Rs 3,00,001 to Rs 7,00,000; 10 percent on the portion from Rs 7,00,001 to Rs 10,00,000; 15 percent on the portion from Rs 10,00,001 to Rs 12,00,000; 20 percent on the portion from Rs 12,00,001 to Rs 15,00,000; and 30 percent on income above Rs 15,00,000.
 
-The Finance Act 2025 rebuilt the new regime slabs with effect from FY 2025-26. The basic exemption rose from Rs 3,00,000 to Rs 4,00,000, every band boundary moved outward, and a new 25 percent band was inserted between Rs 20,00,000 and Rs 24,00,000 where the rate previously jumped straight to 30 percent.
+The new regime slabs were widened by the Finance (No. 2) Act 2024 with effect from FY 2024-25. The 5 percent band was extended from Rs 6,00,000 to Rs 7,00,000 and the 10 percent band was restructured, producing a saving of up to Rs 17,500 for taxpayers in the middle income range compared to the FY 2023-24 new regime slabs.
 
-The new regime applies the same slab rates to every individual regardless of age. Unlike the old regime, there is no higher basic exemption limit for senior citizens or super senior citizens. A resident aged 75 or 85 faces exactly the same Rs 4,00,000 basic exemption as a taxpayer aged 25.
+The new regime applies the same slab rates to every individual regardless of age. Unlike the old regime, there is no higher basic exemption limit for senior citizens or super senior citizens. A resident aged 75 or 85 faces exactly the same Rs 3,00,000 basic exemption as a taxpayer aged 25.
 
-The standard deduction under Section 16(ia) in the new regime for FY 2025-26 is Rs 75,000. This was raised from Rs 50,000 by the Finance (No. 2) Act 2024 and the increase applies only to the new regime. A taxpayer computing tax under the old regime continues to get Rs 50,000. The two regimes therefore use different standard deduction figures for the same financial year.
+The standard deduction under Section 16(ia) in the new regime for FY 2024-25 is Rs 75,000. This was raised from Rs 50,000 by the Finance (No. 2) Act 2024 and the increase applies only to the new regime. A taxpayer computing tax under the old regime continues to get Rs 50,000. The two regimes therefore use different standard deduction figures for the same financial year.
 
 The Rs 75,000 standard deduction in the new regime is available only against income chargeable under the head Salaries, including pension from a former employer. A taxpayer whose income is entirely from business, profession, capital gains or other sources gets no standard deduction under the new regime.
 
@@ -28,7 +28,7 @@ Section 80CCD(1B), the additional Rs 50,000 deduction for a taxpayer's own Natio
 
 Leave Travel Allowance exemption under Section 10(5), the professional tax deduction under Section 16(iii), Section 80E education loan interest, Section 80G donations, Section 80TTA and Section 80TTB savings and deposit interest, and Section 80GG rent paid are all unavailable in the new regime.
 
-Section 80CCD(2) IS available in the new regime. This is the deduction for the employer's contribution to the employee's National Pension System Tier 1 account. The Finance (No. 2) Act 2024 raised the ceiling for the new regime from 10 percent to 14 percent of salary, meaning basic salary plus dearness allowance, with effect from FY 2025-26.
+Section 80CCD(2) IS available in the new regime. This is the deduction for the employer's contribution to the employee's National Pension System Tier 1 account. The Finance (No. 2) Act 2024 raised the ceiling for the new regime from 10 percent to 14 percent of salary, meaning basic salary plus dearness allowance, with effect from FY 2024-25.
 
 The 14 percent Section 80CCD(2) limit in the new regime is higher than the 10 percent limit that applies in the old regime. A taxpayer whose employer offers a corporate NPS facility can therefore shelter a meaningfully larger amount under the new regime, and asking the employer to restructure salary to include an NPS contribution is one of the few genuine planning levers left under this regime.
 
@@ -36,15 +36,15 @@ Section 80JJAA, which grants a deduction for the additional employee cost incurr
 
 Employer contributions to a recognised provident fund and to an approved superannuation fund remain exempt in the new regime up to the statutory thresholds, and gratuity and leave encashment exemptions on retirement under Sections 10(10) and 10(10AA) continue to apply in both regimes.
 
-The rebate under Section 87A in the new regime is available to a resident individual whose total taxable income does not exceed Rs 12,00,000. The rebate is the lower of the tax payable and Rs 60,000. A taxpayer with taxable income of exactly Rs 12,00,000 therefore pays no income tax at all under the new regime. Finance Act 2025 raised these figures from Rs 7,00,000 and Rs 25,000. The rebate can only be set against tax on normally taxed income; it never reduces tax on capital gains charged under Section 111A or Section 112A.
+The rebate under Section 87A in the new regime is available to a resident individual whose total taxable income does not exceed Rs 7,00,000. The rebate is the lower of the tax payable and Rs 25,000. A taxpayer with taxable income of exactly Rs 7,00,000 therefore pays no income tax at all under the new regime.
 
-Because the new regime grants a Rs 75,000 standard deduction on top of the Rs 12,00,000 rebate ceiling, a purely salaried taxpayer with gross salary up to Rs 12,75,000 can pay zero income tax under the new regime. This is the practical zero tax threshold that most salaried taxpayers should be measured against.
+Because the new regime grants a Rs 75,000 standard deduction on top of the Rs 7,00,000 rebate ceiling, a purely salaried taxpayer with gross salary up to Rs 7,75,000 can pay zero income tax under the new regime. This is the practical zero tax threshold that most salaried taxpayers should be measured against.
 
-Marginal relief is available in the new regime for a taxpayer whose taxable income marginally exceeds Rs 12,00,000. Without relief, income of Rs 12,00,000 would attract nil tax while income of Rs 12,10,000 would attract roughly Rs 61,500 of tax, so a Rs 10,000 increase in income would cause a far larger increase in tax.
+Marginal relief is available in the new regime for a taxpayer whose taxable income marginally exceeds Rs 7,00,000. Without relief, income of Rs 7,00,000 would attract nil tax while income of Rs 7,10,000 would attract roughly Rs 26,000 of tax, so a Rs 10,000 increase in income would cause a far larger increase in tax.
 
-Under new regime marginal relief, where taxable income exceeds Rs 12,00,000, the tax payable is restricted to the amount by which the income exceeds Rs 12,00,000. For a taxpayer with taxable income of Rs 12,10,000, the tax computed on the slabs would be about Rs 61,500 but marginal relief caps it at Rs 10,000, being the excess over Rs 12,00,000, plus cess on that capped figure.
+Under new regime marginal relief, where taxable income exceeds Rs 7,00,000, the tax payable is restricted to the amount by which the income exceeds Rs 7,00,000. For a taxpayer with taxable income of Rs 7,10,000, the tax computed on the slabs would be about Rs 25,000 but marginal relief caps it at Rs 10,000, being the excess over Rs 7,00,000, plus cess on that capped figure.
 
-Marginal relief in the new regime ceases to apply once taxable income reaches approximately Rs 12,70,600, because beyond that point the normally computed slab tax is lower than the excess of income over Rs 12,00,000. Above that level the ordinary slab computation applies in full.
+Marginal relief in the new regime ceases to apply once taxable income reaches approximately Rs 7,27,700, because beyond that point the normally computed slab tax is lower than the excess of income over Rs 7,00,000. Above that level the ordinary slab computation applies in full.
 
 Health and education cess of 4 percent applies in the new regime exactly as it does in the old regime. It is charged on the income tax computed after applying the Section 87A rebate and any marginal relief, and after adding surcharge where applicable.
 
@@ -56,7 +56,7 @@ The new regime is generally better for a taxpayer who has few or no deductions t
 
 The new regime is generally better where total available deductions in the old regime, including the HRA exemption, fall below roughly Rs 3,50,000 to Rs 4,00,000 per year. Above that level the old regime usually wins. The precise crossover depends on gross income and on the mix of deductions, so both regimes must be computed rather than estimated from a rule of thumb.
 
-For a taxpayer whose gross salary is around Rs 15,00,000 with no deductions beyond the standard deduction, the new regime produces a materially lower liability than the old regime, because the old regime taxes income above Rs 10,00,000 at 30 percent whereas the new regime does not reach 30 percent until income exceeds Rs 24,00,000.
+For a taxpayer whose gross salary is around Rs 15,00,000 with no deductions beyond the standard deduction, the new regime produces a materially lower liability than the old regime, because the old regime taxes income above Rs 10,00,000 at 30 percent whereas the new regime does not reach 30 percent until income exceeds Rs 15,00,000.
 
 A salaried taxpayer with no business or professional income may choose between the old and new regime separately for each financial year, and may switch back and forth as often as their circumstances justify. The choice is exercised while filing the return of income.
 

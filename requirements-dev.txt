@@ -1,0 +1,7 @@
+-r requirements-demo.lock
+pytest==9.1.1
+pytest-asyncio==1.4.0
+types-reportlab==4.5.1.20260728
+coverage==7.18.0
+ruff==0.17.7
+pyrefly==1.5.3

@@ -1,79 +1,11 @@
-# ITR Agent -- Python 3.11 ONLY.
-#
-# Do not run this on Python 3.12+. langchain still ships pydantic v1
-# compatibility shims that warn and misbehave on 3.14 ("Core Pydantic V1
-# functionality isn't compatible with Python 3.14 or greater"), and the
-# LangChain LLM clients used from Phase 5 onward are exactly what exercises
-# them. Create the environment with:
-#
-#     uv venv --python 3.11
-#     uv pip install -r requirements.txt
-#
-# This is a single coherent resolution -- every pin below was solved together
-# by uv for 3.11, then verified: all 51 tax tests pass and the full
-# OCR -> NuExtract3 -> confidence pipeline runs end to end.
-#
-# Two traps this file deliberately avoids:
-#  1. langgraph 1.0.x caps langgraph-checkpoint at <4.0.0 while
-#     langgraph-checkpoint-sqlite 3.1.1 requires >=4.1.0. pip installs that
-#     pair anyway; the conflict only surfaces when AsyncSqliteSaver is used
-#     in production. langgraph >=1.2 shares checkpoint 4.x with it correctly.
-#  2. The original architecture doc pinned a Nov-2024 set (langgraph 0.2.55,
-#     numpy 1.26.4). Installing that today downgrades a working environment.
-
-# LangGraph + LangChain (1.x stack -- must move together)
-langgraph==1.2.10
-langgraph-checkpoint-sqlite==3.1.1
-langchain==1.3.14
-langchain-core==1.5.3
-langchain-groq==1.1.3
-langchain-google-genai==4.3.2
-langchain-ollama==1.1.0
-
-# FastAPI
-fastapi==0.141.1
-uvicorn[standard]==0.52.1
-python-multipart==0.0.32
-
-# PDF processing
-pdfplumber==0.11.10
-pymupdf==1.28.0
+# Live runtime including scanned-document OCR.
+-r requirements-demo.lock
 easyocr==1.7.2
-
-# HTTP client (NuExtract3 raw Ollama API)
-httpx==0.28.1
-
-# PDF generation (output summary report)
-reportlab==5.0.0
-
-# Data validation
-pydantic==2.13.4
-pydantic-settings==2.14.2
-
-# Environment
-python-dotenv==1.2.2
-
-# Utilities
 numpy==2.4.6
-pillow==12.3.0
-aiofiles==25.1.0
+# Patched transitive dependencies used by PyTorch.
+filelock==4.5.3
+setuptools==84.2.1
 
-# Testing
+# Existing development installs also support the backend test command.
 pytest==9.1.1
 pytest-asyncio==1.4.0
-
-# Type stubs -- development only, not imported at runtime. reportlab
-# ships none of its own, so without this the type checker cannot see
-# into the PDF builder in n14.
-types-reportlab==4.5.1.20260728
-
-# Not Python dependencies, but required at runtime:
-#   Ollama >= 0.32  (NuExtract3 uses the qwen35 architecture; older builds
-#                    fail with "unknown model architecture: 'qwen35'")
-#     ollama pull numind/nuextract3:Q4_K_M
-#     ollama pull llama3.2:3b
-#     ollama pull qwen2.5:7b
-#
-# Removed vs the original architecture doc:
-#   faiss-cpu, sentence-transformers, langchain-community,
-#   langchain-huggingface  -> RAG replaced with direct text loading

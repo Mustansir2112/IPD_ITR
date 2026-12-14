@@ -1,93 +1,17 @@
-from graph.nodes._income import (
-    derive_advance_tax,
-    derive_gross_salary,
-    derive_other_income,
-    derive_tds,
-)
+from graph.nodes._computation import compute_comparison
 from graph.state import ITRState
-from tax.capital_gains import normalise_capital_gains
-from tax.regimes import compute_new_regime, compute_old_regime
-
-_SCORER_KEYS = {"extraction_confidence", "field_flags", "plausibility_issues"}
-
-
-def _to_number(value) -> float:
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return float(value)
-    if isinstance(value, str):
-        try:
-            return float(value.replace(",", "").replace("₹", "").strip())
-        except ValueError:
-            return 0.0
-    return 0.0
 
 
 def compute_taxes(state: ITRState) -> dict:
     audit = list(state.get("audit_trail") or [])
     flags = list(state.get("validation_flags") or [])
 
-    form16 = state.get("form16_partb") or {}
-    profile = state.get("deduction_profile") or {}
-
-    gross_salary, gross_source = derive_gross_salary(state)
-    basic_salary = _to_number(form16.get("basic_salary"))
-    hra_received = _to_number(form16.get("hra_received"))
-    professional_tax = _to_number(form16.get("professional_tax"))
-
-    # Form 26AS stays authoritative whenever it is present. When it is absent
-    # the Form 16 figure is used instead, because telling a taxpayer whose
-    # employer already deducted tax that they owe it again is a worse error
-    # than claiming a figure that could not be cross-checked.
-    tds_paid, tds_source, tds_cross_verified = derive_tds(state)
-    advance_tax = derive_advance_tax(state)
-
-    deductions = {
-        "total_80c": _to_number(profile.get("total_80c")),
-        "nps_additional": _to_number(profile.get("nps_additional")),
-        "health_insurance_self": _to_number(profile.get("health_insurance_self")),
-        "health_insurance_parents": _to_number(profile.get("health_insurance_parents")),
-        "self_senior_citizen": bool(profile.get("self_senior_citizen")),
-        "parents_senior_citizen": bool(profile.get("parents_senior_citizen")),
-        "home_loan_interest": _to_number(profile.get("home_loan_interest")),
-        "donations_80g": _to_number(profile.get("donations_80g")),
-        "savings_interest": _to_number(profile.get("savings_interest")),
-        "deposit_interest": _to_number(profile.get("deposit_interest")),
-    }
-
-    capital_gains = normalise_capital_gains(state.get("capital_gains") or {})
-    age_bracket = profile.get("age_bracket") or (
-        "senior" if profile.get("self_senior_citizen") else "below_60"
-    )
-    employer_nps = _to_number(profile.get("employer_nps_contribution"))
-    other_income = derive_other_income(profile)
-
-    old_regime = compute_old_regime(
-        gross_salary=gross_salary,
-        basic_salary=basic_salary,
-        hra_received=hra_received,
-        rent_paid_monthly=_to_number(profile.get("rent_paid_monthly")),
-        rent_city_type=profile.get("rent_city_type") or "non-metro",
-        professional_tax=professional_tax,
-        deductions=deductions,
-        tds_paid=tds_paid,
-        advance_tax=advance_tax,
-        other_income=other_income,
-        capital_gains=capital_gains,
-        age_bracket=age_bracket,
-        employer_nps_contribution=employer_nps,
-        government_employee=bool(profile.get("government_employee")),
-    )
-    new_regime = compute_new_regime(
-        gross_salary=gross_salary,
-        professional_tax=professional_tax,
-        tds_paid=tds_paid,
-        advance_tax=advance_tax,
-        other_income=other_income,
-        capital_gains=capital_gains,
-        age_bracket=age_bracket,
-        employer_nps_contribution=employer_nps,
-    )
-
+    old_regime, new_regime = compute_comparison(state)
+    gross_salary = old_regime["gross_salary"]
+    gross_source = old_regime["salary_source"]
+    tds_paid = old_regime["salary_tds"]
+    tds_source = old_regime["tds_source"]
+    tds_cross_verified = old_regime["tds_cross_verified"]
     cg_tax = old_regime["capital_gains_tax"]
 
     audit.append(
@@ -113,7 +37,8 @@ def compute_taxes(state: ITRState) -> dict:
             "severity": "warning",
         })
 
-    if tds_paid > 0 and not tds_cross_verified:
+    if (tds_paid > 0 and not tds_cross_verified
+            and not any(f.get("field") == "form26as" for f in flags)):
         flags.append({
             "field": "tds_credit",
             "issue": f"TDS of {tds_paid:,.0f} was taken from Form 16 and could not be "

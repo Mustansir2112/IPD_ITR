@@ -1,6 +1,5 @@
 from pathlib import Path
 
-from config import settings
 from graph.state import ITRState
 from ocr.extractor import extract_text_from_pdf
 
@@ -12,13 +11,9 @@ def ingest_documents(state: ITRState) -> dict:
     has to be rebuilt explicitly -- returning a bare list would overwrite what
     earlier nodes wrote rather than appending to it.
     """
-    session_id = state["session_id"]
     audit = list(state.get("audit_trail") or [])
     errors = list(state.get("errors") or [])
     raw_documents = []
-
-    session_dir = Path(settings.UPLOAD_DIR) / session_id
-    session_dir.mkdir(parents=True, exist_ok=True)
 
     paths = state.get("uploaded_file_paths") or []
     if not paths:

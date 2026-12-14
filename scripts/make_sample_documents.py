@@ -20,7 +20,7 @@ OUT_DIR = Path(__file__).parent.parent / "frontend" / "public" / "samples"
 def write_pdf(name: str, lines: list[str]) -> Path:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     path = OUT_DIR / name
-    pdf = canvas.Canvas(str(path), pagesize=A4)
+    pdf = canvas.Canvas(str(path), pagesize=A4, invariant=1)
     _, height = A4
     y = height - 20 * mm
     for line in lines:
@@ -45,7 +45,7 @@ FORM16 = [
     "TAN of Deductor: MUMN12345A      PAN of Deductor: AABCN1234M",
     "Name and address of the Employee: Priya Sharma, 14 Linking Road, Mumbai",
     "PAN of Employee: ABCPS1234F",
-    "Assessment Year: 2026-27        Period: 01-04-2025 to 31-03-2026",
+    "Assessment Year: 2025-26        Period: 01-04-2024 to 31-03-2025",
     "",
     "Summary of amount paid / credited and tax deducted at source",
     "Quarterly Statements of TDS",
@@ -87,7 +87,7 @@ FORM26AS = [
     "",
     "Permanent Account Number (PAN): ABCPS1234F",
     "Name of Assessee: PRIYA SHARMA",
-    "Assessment Year: 2026-27     Financial Year: 2025-26",
+    "Assessment Year: 2025-26     Financial Year: 2024-25",
     "",
     "PART A - Details of Tax Deducted at Source",
     "Name of Deductor: Northwind Systems Private Limited",
@@ -114,7 +114,7 @@ PL_STATEMENT = [
     "Nature of Business: Wholesale trading of electrical goods",
     "",
     "PROFIT AND LOSS ACCOUNT",
-    "for the year ended 31 March 2026",
+    "for the year ended 31 March 2025",
     "",
     "INCOME",
     "Revenue from operations (turnover)                       72,00,000",
@@ -142,21 +142,21 @@ BANK_STATEMENT = [
     "",
     "Account Name: SRI VENKATESHWARA TRADERS",
     "Account Number: 3920100xxxxxx41      IFSC: UBIN0539201",
-    "Statement Period: 01-04-2025 to 31-03-2026",
+    "Statement Period: 01-04-2024 to 31-03-2025",
     "",
     "Transaction Date   Narration                    Deposit      Withdrawal",
-    "15-04-2025         UPI collections              5,80,000              0",
-    "15-05-2025         UPI collections              5,40,000              0",
-    "16-06-2025         NEFT customer receipts       6,10,000              0",
-    "15-07-2025         UPI collections              5,70,000              0",
-    "16-08-2025         NEFT customer receipts       5,20,000              0",
-    "15-09-2025         UPI collections              5,90,000              0",
-    "15-10-2025         Festive season receipts      7,40,000              0",
-    "16-11-2025         UPI collections              5,30,000              0",
-    "15-12-2025         NEFT customer receipts       5,60,000              0",
-    "15-01-2026         UPI collections              5,10,000              0",
-    "15-02-2026         UPI collections              5,20,000              0",
-    "15-03-2026         Year end receipts            5,30,000              0",
+    "15-04-2024         UPI collections              5,80,000              0",
+    "15-05-2024         UPI collections              5,40,000              0",
+    "16-06-2024         NEFT customer receipts       6,10,000              0",
+    "15-07-2024         UPI collections              5,70,000              0",
+    "16-08-2024         NEFT customer receipts       5,20,000              0",
+    "15-09-2024         UPI collections              5,90,000              0",
+    "15-10-2024         Festive season receipts      7,40,000              0",
+    "16-11-2024         UPI collections              5,30,000              0",
+    "15-12-2024         NEFT customer receipts       5,60,000              0",
+    "15-01-2025         UPI collections              5,10,000              0",
+    "15-02-2025         UPI collections              5,20,000              0",
+    "15-03-2025         Year end receipts            5,30,000              0",
     "",
     "Opening balance                                            2,10,000",
     "Closing balance                                            4,85,000",
@@ -165,7 +165,27 @@ BANK_STATEMENT = [
 SAMPLES = {
     "salaried_form16.pdf": FORM16,
     "salaried_form26as.pdf": FORM26AS,
+    "mismatch_form26as.pdf": [
+        "CREDIT MISMATCH EXAMPLE",
+        *(line.replace("27,500          27,500", "27,500          25,000")
+          .replace("1,10,000", "1,00,000") for line in FORM26AS),
+    ],
+    "dated_equity_gains.pdf": [
+        "CAPITAL GAINS STATEMENT", "Synthetic listed equity sale",
+        "Account holder PAN: ABCPS1234F", "FY 2024-25",
+        "Short term capital gain under section 111A on STT-paid listed equity",
+        "Transfer date: 08 August 2024", "Acquisition date: 11 June 2024",
+        "Sale consideration: 2,00,000", "Acquisition cost: 1,00,000",
+        "Short term capital gain: 1,00,000", "No other gains or losses.",
+    ],
+    "correction_form16.pdf": ["EXTRACTION REVIEW EXAMPLE", *FORM16],
     "business_profit_loss.pdf": PL_STATEMENT,
+    "professional_profit_loss.pdf": [
+        "MEDICAL PRACTICE", "Proprietor PAN: ABCPS1234F", "PROFIT AND LOSS ACCOUNT",
+        "for the year ended 31 March 2025", "Gross receipts from medical services: 40,00,000",
+        "Digital receipts: 40,00,000", "Cash receipts: 0", "Total expenses: 16,00,000",
+        "Net profit for the year: 24,00,000",
+    ],
     "business_bank_statement.pdf": BANK_STATEMENT,
 }
 

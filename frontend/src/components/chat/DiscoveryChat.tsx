@@ -94,8 +94,7 @@ export function DiscoveryChat({
         </button>
       </form>
       <p className="mt-2 text-xs text-ink-500">
-        Answer in plain language. Amounts like "20000 a month" or "1.5 lakh" are
-        understood.
+        {interrupt.demo_amount ? "Enter an annual rupee amount." : "Answer in plain language and include the period for each amount."}
       </p>
     </div>
   );

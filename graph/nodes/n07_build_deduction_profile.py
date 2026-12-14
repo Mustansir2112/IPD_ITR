@@ -2,8 +2,9 @@ import json
 
 from langchain_core.messages import AIMessage, HumanMessage
 
-from agents.models import groq_large, invoke_with_retry, response_text
+from agents.models import profile_reader, invoke_with_retry, response_text
 from graph.state import ITRState
+from tax.money import optional_amount
 from tax.hra import calculate_hra_exemption, is_metro
 from tax.slabs import AGE_BRACKETS
 
@@ -35,7 +36,7 @@ PROFILE_FIELDS = {
 }
 
 EXTRACTION_PROMPT = """You are converting a tax deduction interview into structured data \
-for FY 2025-26.
+for FY 2024-25.
 
 Below is the conversation between the assistant and an Indian salaried taxpayer, \
 followed by the figures already known from their Form 16.
@@ -56,7 +57,8 @@ Return ONLY a JSON object with exactly these keys and no others:
   "parents_senior_citizen": boolean, // true if either parent is 60 or older
   "home_loan_interest": number,
   "home_loan_principal": number,
-  "donations_80g": number,
+  "donations_80g": number,          // actual money donated during the year, before any deduction.
+                                    // Use 0 for hypothetical amounts or a denial. Never infer eligibility.
   "education_loan_interest": number,
   "savings_interest": number,     // interest earned on savings bank accounts
   "deposit_interest": number,     // fixed/recurring deposit interest, senior citizens only
@@ -120,12 +122,10 @@ def _coerce(value, default):
             return value
         return str(value).strip().lower() in ("true", "yes", "1")
     if isinstance(default, float):
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
-            return float(value)
-        try:
-            return float(str(value).replace(",", "").replace("₹", "").strip())
-        except ValueError:
-            return default
+        amount = optional_amount(value)
+        if amount is not None and amount < 0:
+            raise ValueError("Deduction amounts must be non-negative.")
+        return default if amount is None else amount
     return value
 
 
@@ -146,14 +146,22 @@ def build_deduction_profile(state: ITRState) -> dict:
     )
 
     raw = {}
-    try:
-        raw = _parse_json_object(response_text(invoke_with_retry(groq_large, prompt)))
-        if not raw:
-            audit.append("n07_build_profile: LLM returned no parsable JSON, using defaults")
-    except Exception as e:
-        errors.append(f"Could not parse the deduction conversation: {e}")
-        audit.append(f"n07_build_profile: LLM call failed ({type(e).__name__}), using defaults")
+    if state.get("demo_mode"):
+        answer = next((response_text(m) for m in messages if isinstance(m, HumanMessage)), "0")
+        raw = {"education_loan_interest": optional_amount(answer)}
+    else:
+        try:
+            raw = _parse_json_object(response_text(invoke_with_retry(profile_reader, prompt)))
+            if not raw:
+                audit.append("n07_build_profile: LLM returned no parsable JSON, using defaults")
+        except Exception as e:
+            errors.append(f"Could not parse the deduction conversation: {e}")
+            audit.append(f"n07_build_profile: LLM call failed ({type(e).__name__}), using defaults")
 
+    flags = list(state.get("validation_flags") or [])
+    if not raw and messages:
+        flags.append({"field": "deduction_profile", "severity": "error",
+                      "issue": "The deduction interview could not be interpreted."})
     profile = {k: _coerce(raw.get(k), default) for k, default in PROFILE_FIELDS.items()}
 
     # age_bracket picks the old regime's basic exemption, so an unrecognised
@@ -183,7 +191,7 @@ def build_deduction_profile(state: ITRState) -> dict:
     # be silently dropped from the claim.
     employer_80c = _coerce(form16.get("deduction_80c"), 0.0)
     profile["employer_80c"] = employer_80c
-    profile["total_80c"] = profile["total_80c"] + employer_80c
+    profile["total_80c"] = round(profile["total_80c"] + employer_80c, 2)
 
     employer_80d = _coerce(form16.get("deduction_80d"), 0.0)
     if employer_80d and not profile["health_insurance_self"]:
@@ -200,17 +208,11 @@ def build_deduction_profile(state: ITRState) -> dict:
         city_type=profile["rent_city_type"],
     )
 
-    audit.append(
-        "n07_build_profile: 80C total {:,.0f} (own {:,.0f} + employer {:,.0f}), "
-        "NPS {:,.0f}, 80D self {:,.0f} / parents {:,.0f}, HRA exemption {:,.0f}".format(
-            profile["total_80c"], profile["total_80c"] - employer_80c, employer_80c,
-            profile["nps_additional"], profile["health_insurance_self"],
-            profile["health_insurance_parents"], profile["hra_exemption_calculated"],
-        )
-    )
+    audit.append("n07_build_profile: merged document and interview deductions")
 
     return {
         "deduction_profile": profile,
+        "validation_flags": flags,
         "errors": errors,
         "audit_trail": audit,
         "current_phase": "deductions_discovered",

@@ -10,7 +10,7 @@ cap or the failure path applies to both tracks automatically.
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.types import interrupt
 
-from agents.models import gemini_flash, groq_large, invoke_with_retry, response_text
+from agents.models import gemini_flash, groq_large, invoke_with_retry, local_interview, response_text
 from graph.state import ITRState
 
 COMPLETION_TOKEN = "DISCOVERY_COMPLETE"
@@ -66,15 +66,27 @@ def run_discovery_turn(
     # every unasked question is a deduction the taxpayer never gets to claim.
     text = None
     failures = []
-    for model, name in ((gemini_flash, "gemini flash"), (groq_large, "groq")):
-        try:
-            text = response_text(invoke_with_retry(model, prompt, max_attempts=2))
-            if text:
-                if name != "gemini flash":
-                    audit.append(f"{node_label}: gemini unavailable, continuing on {name}")
-                break
-        except Exception as e:
-            failures.append(f"{name}: {type(e).__name__}")
+    if state.get("demo_mode"):
+        text = (COMPLETION_TOKEN if history else
+                "Demo interview: how many rupees of eligible education loan interest did you pay? Enter 0 for none.")
+    elif local_interview is not None:
+        if history and response_text(history[-1]).strip().lower().rstrip(".!") in {"done", "i am done"}:
+            text = COMPLETION_TOKEN
+        else:
+            try:
+                text = response_text(local_interview.invoke(prompt))
+            except Exception as exc:
+                failures.append(f"local interview: {type(exc).__name__}")
+    else:
+        for model, name in ((gemini_flash, "gemini flash"), (groq_large, "groq")):
+            try:
+                text = response_text(invoke_with_retry(model, prompt, max_attempts=2))
+                if text:
+                    if name != "gemini flash":
+                        audit.append(f"{node_label}: gemini unavailable, continuing on {name}")
+                    break
+            except Exception as e:
+                failures.append(f"{name}: {type(e).__name__}")
 
     if not text:
         errors.append("Deduction discovery unavailable (" + "; ".join(failures) + ")")
@@ -82,6 +94,9 @@ def run_discovery_turn(
         return {
             "deduction_discovery_complete": True,
             "errors": errors,
+            "validation_flags": [*(state.get("validation_flags") or []),
+                                 {"field": "discovery", "severity": "error",
+                                  "issue": "The deduction interview was unavailable."}],
             "audit_trail": audit,
             "current_phase": "deductions_discovered",
         }
@@ -97,6 +112,7 @@ def run_discovery_turn(
     answer = interrupt({
         "type": interrupt_type,
         "question": text,
+        "demo_amount": state.get("demo_mode", False),
         "question_number": questions_asked + 1,
         "max_questions": MAX_QUESTIONS,
     })

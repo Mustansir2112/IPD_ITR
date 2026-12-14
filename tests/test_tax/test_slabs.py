@@ -31,37 +31,23 @@ class TestOldRegimeSlabs:
 
 
 class TestNewRegimeSlabs:
-    """Finance Act 2025 boundaries. Each figure is the cumulative tax at the
-    top of that band, added up by hand from the bands below it."""
-
     def test_within_nil_slab(self):
-        assert calculate_new_regime_tax(4_00_000) == 0.0
+        assert calculate_new_regime_tax(3_00_000) == 0.0
 
     def test_five_percent_boundary(self):
-        # 5% of 4,00,000
-        assert calculate_new_regime_tax(8_00_000) == pytest.approx(20_000)
+        assert calculate_new_regime_tax(7_00_000) == pytest.approx(20_000)
 
     def test_ten_percent_boundary(self):
-        # 20,000 + 10% of 4,00,000
-        assert calculate_new_regime_tax(12_00_000) == pytest.approx(60_000)
+        assert calculate_new_regime_tax(10_00_000) == pytest.approx(50_000)
 
     def test_fifteen_percent_boundary(self):
-        # 60,000 + 15% of 4,00,000
-        assert calculate_new_regime_tax(16_00_000) == pytest.approx(1_20_000)
+        assert calculate_new_regime_tax(12_00_000) == pytest.approx(80_000)
 
     def test_twenty_percent_boundary(self):
-        # 1,20,000 + 20% of 4,00,000
-        assert calculate_new_regime_tax(20_00_000) == pytest.approx(2_00_000)
-
-    def test_twenty_five_percent_band_exists(self):
-        """A band that did not exist before FY 2025-26: the rate used to jump
-        straight from 20% to 30% at 15,00,000."""
-        # 2,00,000 + 25% of 4,00,000
-        assert calculate_new_regime_tax(24_00_000) == pytest.approx(3_00_000)
+        assert calculate_new_regime_tax(15_00_000) == pytest.approx(1_40_000)
 
     def test_thirty_percent_slab(self):
-        # 3,00,000 + 30% of 1,00,000
-        assert calculate_new_regime_tax(25_00_000) == pytest.approx(3_30_000)
+        assert calculate_new_regime_tax(20_00_000) == pytest.approx(2_90_000)
 
 
 class TestRebate87A:
@@ -74,21 +60,21 @@ class TestRebate87A:
         assert apply_rebate_87a(tax, 5_00_001, "old") == pytest.approx(tax)
 
     def test_new_regime_full_rebate(self):
-        tax = calculate_new_regime_tax(12_00_000)
-        assert apply_rebate_87a(tax, 12_00_000, "new") == 0.0
+        tax = calculate_new_regime_tax(7_00_000)
+        assert apply_rebate_87a(tax, 7_00_000, "new") == 0.0
 
     def test_new_regime_marginal_relief_just_above_the_limit(self):
-        """One rupee over 12,00,000 must not cost 60,000 in tax. Marginal relief
+        """One rupee over 7,00,000 must not cost 20,000 in tax. Marginal relief
         caps the liability at the amount by which income exceeds the threshold,
         so a rupee of extra income costs a rupee of tax."""
-        tax = calculate_new_regime_tax(12_00_001)
-        assert apply_rebate_87a(tax, 12_00_001, "new") == pytest.approx(1)
+        tax = calculate_new_regime_tax(7_00_001)
+        assert apply_rebate_87a(tax, 7_00_001, "new") == pytest.approx(1)
 
     def test_new_regime_marginal_relief_runs_out(self):
-        """Relief only bridges the step. By about 12,70,600 ordinary tax is
-        the smaller figure and is charged in full."""
-        tax = calculate_new_regime_tax(13_00_000)
-        assert apply_rebate_87a(tax, 13_00_000, "new") == pytest.approx(tax)
+        """Relief only bridges the step. By about 7,27,000 ordinary tax is the
+        smaller figure and is charged in full."""
+        tax = calculate_new_regime_tax(7_50_000)
+        assert apply_rebate_87a(tax, 7_50_000, "new") == pytest.approx(tax)
 
     def test_old_regime_has_no_marginal_relief(self):
         """The old regime's 5,00,000 rebate is a genuine cliff -- which is why

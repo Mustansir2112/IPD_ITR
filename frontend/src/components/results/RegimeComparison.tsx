@@ -25,7 +25,7 @@ function RegimeCard({
   // it is pulled out of the list and shown at display size. The supporting
   // figures explain how it was reached and stay secondary.
   const rows: [string, number | undefined][] = [
-    ["Taxable income", summary.taxable_income],
+    ["Taxable income", summary.total_income_including_gains ?? summary.taxable_income],
     ["Total deductions", summary.total_deductions],
   ];
 
@@ -103,9 +103,7 @@ export function RegimeComparison({
   readOnly?: boolean;
   chosenRegime?: Regime | null;
 }) {
-  // Pre-selected to the recommendation: the user confirms a decision that has
-  // already been made for them, rather than choosing blind between two numbers.
-  const [selected, setSelected] = useState<Regime>(chosenRegime ?? recommendedRegime);
+  const [selected, setSelected] = useState<Regime | null>(chosenRegime ?? null);
   const active = readOnly ? (chosenRegime ?? recommendedRegime) : selected;
 
   return (
@@ -130,6 +128,20 @@ export function RegimeComparison({
         </div>
       </div>
 
+      {readOnly && (
+        <figure className="mb-5 rounded-lg bg-ink-50 p-4">
+          <figcaption className="mb-3 text-sm font-medium text-ink-900">Liability before tax credits</figcaption>
+          {([["Old", oldSummary], ["New", newSummary]] as const).map(([label, summary]) => (
+            <div key={label} className="mt-2 grid grid-cols-[2rem_1fr_6rem] items-center gap-3 text-xs">
+              <span>{label}</span>
+              <meter className="w-full accent-accent-700" aria-label={label + " regime liability"}
+                min={0} max={Math.max(oldSummary.total_tax_liability ?? 0, newSummary.total_tax_liability ?? 0, 1)}
+                value={summary.total_tax_liability ?? 0} />
+              <span className="tabular text-right">{formatINR(summary.total_tax_liability)}</span>
+            </div>
+          ))}
+        </figure>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <RegimeCard
           regime="old"
@@ -151,7 +163,7 @@ export function RegimeComparison({
 
       {!readOnly && onConfirm && (
         <>
-          {selected !== recommendedRegime && (
+          {selected && selected !== recommendedRegime && (estimatedSaving ?? 0) > 0 && (
             <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-800">
               You are overriding the recommendation. Filing under the{" "}
               {regimeLabel(selected)} will cost you more tax than the{" "}
@@ -160,8 +172,8 @@ export function RegimeComparison({
           )}
           <button
             type="button"
-            onClick={() => onConfirm(selected)}
-            disabled={submitting}
+            onClick={() => selected && onConfirm(selected)}
+            disabled={submitting || !selected}
             className="btn-primary mt-5 w-full py-3"
           >
             {submitting ? (
@@ -169,7 +181,7 @@ export function RegimeComparison({
             ) : (
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
             )}
-            Confirm filing under the {regimeLabel(selected)}
+            {selected ? `Confirm ${regimeLabel(selected)}` : "Choose a regime"}
           </button>
         </>
       )}

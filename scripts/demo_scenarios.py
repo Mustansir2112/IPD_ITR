@@ -1,7 +1,7 @@
 """Runs the judge-facing scenarios and prints a verdict table.
 
-    python scripts/demo_scenarios.py              # both tracks
-    python scripts/demo_scenarios.py salaried     # one track
+    python -m scripts.demo_scenarios              # both tracks
+    python -m scripts.demo_scenarios salaried     # one track
 
 Pure computation -- no network, no Ollama, no API keys -- so it runs in under a
 second in front of a panel and cannot fail for reasons that have nothing to do
@@ -54,7 +54,7 @@ SALARIED = [
         ),
         "old",
         {"HRA exempt": 2_85_000, "Taxable (old)": 7_37_600,
-         "Tax (old)": 62_421, "Tax (new)": 97_500, "Refund": 47_579},
+         "Tax (old)": 62_421, "Tax (new)": 1_30_000, "Refund": 47_580},
     ),
     (
         "Arun Menon -- over-deducted, owed a refund",
@@ -78,9 +78,9 @@ SALARIED = [
         ),
         "new",
         # 85,00,000 less the 75,000 standard deduction = 84,25,000 taxable.
-        # FY 2025-26 bands give 21,07,500; surcharge at 10% is 2,10,750;
-        # 4% cess on 23,18,250 is 92,730.
-        {"Surcharge": 2_10_750, "Tax (new)": 24_10_980},
+        # FY 2024-25 bands give 22,17,500; surcharge at 10% is 2,21,750;
+        # 4% cess on 24,39,250 is 97,570.
+        {"Surcharge": 2_21_750, "Tax (new)": 25_36_820},
     ),
 ]
 
@@ -89,7 +89,7 @@ BUSINESS = [
         "Sri Venkateshwara Traders -- Section 44AD",
         "6% on digital receipts, 8% on cash; ITR-4; nil tax after 87A",
         business(gross_receipts=72_00_000, digital_receipts=68_00_000,
-                 cash_receipts=4_00_000, presumptive_eligible=True,
+                 cash_receipts=4_00_000, presumptive_eligible=True, presumptive_opt_in=True,
                  presumptive_income=4_40_000),
         "new",
         {"Presumptive income": 4_40_000, "Tax": 0},
@@ -100,20 +100,20 @@ BUSINESS = [
         business(gross_receipts=72_00_000, presumptive_eligible=False,
                  net_profit=18_00_000),
         "new",
-        {"Business income": 18_00_000, "Tax": 1_66_400},
+        {"Business income": 18_00_000, "Tax": 2_39_200},
     ),
     (
         "Dr Anitha Rao -- Section 44ADA professional",
         "50% of receipts, not the 6-8% a trader would declare",
         business(taxpayer_type="professional", business_type="medical",
-                 gross_receipts=40_00_000, presumptive_eligible=True,
+                 gross_receipts=40_00_000, presumptive_eligible=True, presumptive_opt_in=True,
                  presumptive_income=20_00_000),
         "old",
         {"Presumptive income": 20_00_000, "Tax": 4_29_000},
     ),
     (
         "Loss-making business",
-        "Nil income, no invented profit, and the return is still filable",
+        "Nil income, no invented profit, and loss carry-forward requires separate review",
         business(gross_receipts=40_00_000, presumptive_eligible=False,
                  net_profit=-5_00_000),
         "old",
@@ -123,7 +123,7 @@ BUSINESS = [
         "Consultant with salary and a practice",
         "Both incomes counted; standard deduction only on the salary half",
         business(taxpayer_type="mixed", business_type="technical_consultancy",
-                 gross_receipts=12_00_000, presumptive_eligible=True,
+                 gross_receipts=12_00_000, presumptive_eligible=True, presumptive_opt_in=True,
                  presumptive_income=6_00_000,
                  form16_partb={"gross_salary": 8_00_000}),
         "new",
@@ -165,7 +165,7 @@ def run(title: str, cases: list, is_business: bool) -> tuple[int, int]:
         print(f"  {DIM}{proves}{OFF}")
         if actual["_form"] != "-":
             print(f"  {DIM}form: {actual['_form']}   "
-                  f"filable: {'no' if actual['_blocked'] else 'yes'}{OFF}")
+                  f"validation passed: {'no' if actual['_blocked'] else 'yes'}{OFF}")
 
         for label, want in expected.items():
             got = actual[label]
@@ -184,8 +184,8 @@ def main() -> int:
     which = sys.argv[1].lower() if len(sys.argv) > 1 else "all"
     total_pass = total_fail = 0
 
-    print(f"\n{BOLD}ITR Agent -- scenario verification, FY 2025-26 / AY 2026-27{OFF}")
-    print(f"{DIM}Every expected figure is hand-computed from the Income-tax Act.{OFF}")
+    print(f"\n{BOLD}ITR Agent -- scenario verification, FY 2024-25 / AY 2025-26{OFF}")
+    print(f"{DIM}Expected figures are documented in tests/scenarios.{OFF}")
 
     if which in ("all", "salaried"):
         p, f = run("SALARIED TRACK", SALARIED, is_business=False)

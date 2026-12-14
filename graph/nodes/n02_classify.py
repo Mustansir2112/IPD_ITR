@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from agents.models import local_classify
+from agents.models import local_classify, response_text
 from graph.state import ITRState
 from ocr.fallback_classify import classify_by_keywords
 
@@ -74,11 +74,15 @@ def classify_documents(state: ITRState) -> dict:
             audit.append(f"n02_classify: {doc.get('filename')} -> unknown (no text)")
             continue
 
+        if state.get("demo_mode"):
+            classified.append(dict(doc, classified_as=classify_by_keywords(text) or "unknown"))
+            continue
+
         label = None
         try:
             prompt = prompt_template.replace("{document_text}", text[:800])
             response = local_classify.invoke(prompt)
-            label = _parse_label(getattr(response, "content", "") or "")
+            label = _parse_label(response_text(response))
         except Exception as e:
             model_failures += 1
             errors.append(f"Classification model unavailable for {doc.get('filename')}: {e}")
