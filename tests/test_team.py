@@ -1,6 +1,7 @@
 """Automated tests for team-testing authentication, isolation, limits, and lifecycle."""
 import asyncio
 from types import SimpleNamespace
+import zipfile
 
 import httpx
 import pytest
@@ -18,6 +19,31 @@ LOCAL_HOST = "127.0.0.1:8765"
 CODES = ["alpha-code-1", "beta-code-2"]
 
 
+def _build_team_assets(monkeypatch, tmp_path):
+    """Create isolated built frontend assets and synthetic pack inside tmp_path."""
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "samples").mkdir(parents=True)
+    (dist / "index.html").write_text("<!doctype html><html><head></head><body>ok</body></html>", encoding="utf-8")
+    (dist / "assets" / "app.js").write_text("console.log('ok');", encoding="utf-8")
+    (dist / "assets" / "app.css").write_text("body{}", encoding="utf-8")
+    (dist / "favicon.svg").write_text("<svg/>", encoding="utf-8")
+    (dist / "samples" / "salaried_form16.pdf").write_bytes((SAMPLES / "salaried_form16.pdf").read_bytes())
+
+    pdf_dir = tmp_path / "output" / "pdf"
+    high_value = pdf_dir / "high-value"
+    high_value.mkdir(parents=True)
+    pack = pdf_dir / "ITR-high-value-tests.zip"
+    with zipfile.ZipFile(pack, "w") as zf:
+        for name in web.PDF_NAMES:
+            content = f"%PDF-1.4\n% synthetic {name}\n".encode()
+            (high_value / f"{name}.pdf").write_bytes(content)
+            zf.writestr(f"PDFs/{name}.pdf", content)
+
+    monkeypatch.setattr(web, "DIST", dist)
+    monkeypatch.setattr(web, "PACK", pack)
+
+
 @pytest_asyncio.fixture
 async def team_app(monkeypatch, tmp_path):
     """Build an isolated team FastAPI app backed by temporary SQLite storage."""
@@ -31,6 +57,7 @@ async def team_app(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "UPLOAD_DIR", tmp_path / "uploads")
     monkeypatch.setattr(settings, "OUTPUT_DIR", tmp_path / "outputs")
     monkeypatch.setattr(settings, "SESSIONS_DB", tmp_path / "sessions.db")
+    _build_team_assets(monkeypatch, tmp_path)
 
     async def fake_ready():
         await routes.get_graph().aget_state(routes._config("team-health"))

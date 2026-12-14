@@ -220,24 +220,30 @@ def serve(args):
         def stop():
             return (folder / "stop").exists()
 
-        publish("starting")
+        publish("starting", step="Checking prerequisites...")
         try:
             preflight(args)
             configure(folder, args.model_port)
             codes = [secrets.token_urlsafe(24) for _ in range(args.slots)]
-            with models(args, stop) as engine, application(args, codes, stop) as (access, thread):
-                with tunnel(args, access, stop) as connector:
-                    wait_for(lambda: check_origin(access.origin), 75,
-                             "HTTPS sign-in or API protection check failed. Check DNS and Cloudflare.", stop)
-                    credentials.write_text("".join(f"Tester {i+1}   {code}\n" for i, code in enumerate(codes)))
-                    deadline = time.time() + 60 * args.minutes
-                    publish("ready", url=access.origin, expires=deadline)
-                    while time.time() < deadline and not stop():
-                        if (not thread.is_alive() or engine.poll() is not None or
-                                (connector and connector.poll() is not None)):
-                            raise RuntimeError("A team service exited. Restart the team session.")
-                        time.sleep(.5)
-                    publish("stopping")
+            publish("starting", step=f"Starting private Ollama on 127.0.0.1:{args.model_port}...")
+            with models(args, stop) as engine:
+                publish("starting", step=f"Starting team server on 127.0.0.1:{args.port}...")
+                with application(args, codes, stop) as (access, thread):
+                    if not args.local:
+                        publish("starting", step="Opening Cloudflare Quick Tunnel...")
+                    with tunnel(args, access, stop) as connector:
+                        publish("starting", step=f"Verifying HTTPS endpoint ({access.origin})...")
+                        wait_for(lambda: check_origin(access.origin), 75,
+                                 "HTTPS sign-in or API protection check failed. Check DNS and Cloudflare.", stop)
+                        credentials.write_text("".join(f"Tester {i+1}   {code}\n" for i, code in enumerate(codes)))
+                        deadline = time.time() + 60 * args.minutes
+                        publish("ready", url=access.origin, expires=deadline)
+                        while time.time() < deadline and not stop():
+                            if (not thread.is_alive() or engine.poll() is not None or
+                                    (connector and connector.poll() is not None)):
+                                raise RuntimeError("A team service exited. Restart the team session.")
+                            time.sleep(.5)
+                        publish("stopping")
             publish("stopped")
         except Exception as exc:
             message = str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__
@@ -283,10 +289,17 @@ def main():
                                         *sys.argv[2:], "--run", args.run],
                                        cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log,
                                        stderr=log, creationflags=HIDDEN)
+        last_step = [None]
+
         def started():
             info = status()
-            if info.get("run") == args.run and info.get("stage") != "starting":
-                return info
+            if info.get("run") == args.run:
+                step = info.get("step")
+                if info.get("stage") == "starting" and step and step != last_step[0]:
+                    last_step[0] = step
+                    print(f"[..] {step}", flush=True)
+                if info.get("stage") != "starting":
+                    return info
             if process.poll() is not None:
                 raise RuntimeError("Launcher stopped. See the service log.")
         try:
