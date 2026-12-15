@@ -1,3 +1,4 @@
+from ocr.documents import document_type
 from pathlib import Path
 
 from agents.models import local_classify, response_text
@@ -72,6 +73,11 @@ def classify_documents(state: ITRState) -> dict:
         if not text.strip():
             classified.append(dict(doc, classified_as="unknown"))
             audit.append(f"n02_classify: {doc.get('filename')} -> unknown (no text)")
+            continue
+
+        identified = document_type(text)
+        if identified:
+            classified.append(dict(doc, classified_as=identified))
             continue
 
         if state.get("demo_mode"):

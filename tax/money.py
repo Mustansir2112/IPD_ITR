@@ -20,8 +20,13 @@ def optional_amount(value) -> float | None:
     return float(amount)
 
 
-def round_to_ten(amount: float) -> int:
-    """Sections 288A/B. Ignore paise and round the magnitude, preserving refund sign."""
+def round_to_ten(amount: float | Decimal) -> int:
+    """Sections 288A/B or section 516. Ignore paise and round the magnitude, preserving refund sign."""
     whole_rupees = int(abs(Decimal(str(amount))))
     rounded = ((whole_rupees + 5) // 10) * 10
     return -rounded if amount < 0 else rounded
+
+
+def percent_of(amount: float, rate: float) -> float:
+    """Use decimal rate products before converting to JSON numbers."""
+    return float(Decimal(str(amount)) * Decimal(str(rate)))

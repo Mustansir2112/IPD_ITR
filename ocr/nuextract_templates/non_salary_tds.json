@@ -1,0 +1,10 @@
+{
+  "pan": "string - deductee PAN",
+  "deductor_tan": "string - deductor TAN",
+  "tax_year": "string - tax year only when printed",
+  "financial_year": "string - financial year only when printed",
+  "assessment_year": "string - assessment year only when printed",
+  "total_tds_non_salary": "number - non-salary TDS in this certificate only",
+  "amount_paid": "number - total amount paid, do not treat as salary",
+  "income_nature": "string - interest, professional receipts or other"
+}

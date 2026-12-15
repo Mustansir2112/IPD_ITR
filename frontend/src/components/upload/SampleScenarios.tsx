@@ -15,29 +15,37 @@ const SCENARIOS = [
     title: "Salaried example",
     who: "Priya Sharma, Mumbai",
     detail: "Form 16 and Form 26AS. Salary of 15,00,000 with HRA, 80C, NPS and a home loan.",
-    files: ["salaried_form16.pdf", "salaried_form26as.pdf"],
+    files: () => ["salaried_form16.pdf", "salaried_form26as.pdf"],
+    period: () => "FY2024-25",
   },
   {
     id: "business",
     icon: Briefcase,
     title: "Business example",
     who: "Sri Venkateshwara Traders",
-    detail: "Profit and loss account and bank statement. Turnover of 72,00,000.",
-    files: ["business_profit_loss.pdf", "business_bank_statement.pdf"],
+    detail: "Profit and loss account and bank statement for the selected tax period. Turnover of 72,00,000.",
+    files: (period: string) => {
+      const year = period === "FY2024-25" ? "2024" : period === "FY2025-26" ? "2025" : "2026";
+      return [`business_profit_loss_${year}.pdf`, `business_bank_statement_${year}.pdf`];
+    },
+    period: (selected: string) => selected,
   },
   {
     id: "correction", icon: UserRound, title: "Extraction review",
     who: "Priya Sharma, Mumbai",
     detail: "In offline demo mode, supply the missing gross salary from the sample Form 16.",
-    files: ["correction_form16.pdf", "salaried_form26as.pdf"],
+    files: () => ["correction_form16.pdf", "salaried_form26as.pdf"],
+    period: () => "FY2024-25",
   },
 ] as const;
 
 export function SampleScenarios({
+  taxPeriod,
   onLoad,
   disabled = false,
 }: {
-  onLoad: (files: File[]) => void;
+  taxPeriod: string;
+  onLoad: (files: File[], period: string) => void;
   disabled?: boolean;
 }) {
   const [loading, setLoading] = useState<string | null>(null);
@@ -45,8 +53,9 @@ export function SampleScenarios({
   async function load(scenario: (typeof SCENARIOS)[number]) {
     setLoading(scenario.id);
     try {
+      const targetPeriod = scenario.period(taxPeriod);
       const files = await Promise.all(
-        scenario.files.map(async (name) => {
+        scenario.files(taxPeriod).map(async (name) => {
           const response = await fetch(`/samples/${name}`);
           if (!response.ok) {
             throw new Error(`${name} is missing`);
@@ -56,7 +65,7 @@ export function SampleScenarios({
           });
         }),
       );
-      onLoad(files);
+      onLoad(files, targetPeriod);
     } catch {
       // Most likely cause is that the generator has not been run yet, so say
       // so rather than reporting a generic network failure.

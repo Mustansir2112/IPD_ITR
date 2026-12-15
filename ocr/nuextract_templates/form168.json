@@ -1,0 +1,14 @@
+{
+  "pan": "string - 10 character PAN of the assessee",
+  "name": "string - name of the assessee",
+  "total_tds_salary": "number - aggregate salary TDS only",
+  "total_tds_non_salary": "number - other TDS excluding salary",
+  "total_tcs": "number - TCS only",
+  "advance_tax_paid": "number - advance tax payment",
+  "self_assessment_tax_paid": "number - self-assessment payment",
+  "total_tax_credit": "number - total of all tax credits available",
+  "interest_income_reported": "number - interest income reported by banks",
+  "employer_name": "string - name of the deductor for salary TDS",
+  "employer_tan": "string - TAN of the deductor for salary TDS",
+  "tax_year": "string - printed tax year YYYY-YY, omit if absent"
+}

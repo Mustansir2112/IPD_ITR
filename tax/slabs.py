@@ -1,43 +1,13 @@
-"""Slab rates and the Section 87A rebate. FY 2024-25 / AY 2025-26."""
+"""Compatibility helpers use the original period. New returns pass their own policy."""
+from collections.abc import Sequence
+from tax.money import percent_of
+from tax.policies import LEGACY, Policy
 
-from tax.deductions import (
-    CESS_RATE, REBATE_87A_NEW_INCOME_LIMIT, REBATE_87A_NEW_MAX,
-    REBATE_87A_OLD_INCOME_LIMIT, REBATE_87A_OLD_MAX,
-)
-
-# The old regime's basic exemption depends on age, which the engine previously
-# ignored: every taxpayer was charged from 2,50,000 up. A super senior citizen
-# was therefore over-taxed by 12,500 of tax on the 2.5 lakh of income that is
-# exempt for them. The new regime has a single 3,00,000 exemption for everyone.
-OLD_SLABS = [
-    (2_50_000, 0.0),
-    (5_00_000, 0.05),
-    (10_00_000, 0.20),
-    (float("inf"), 0.30),
-]
-
-OLD_SLABS_SENIOR = [           # 60 to 79 years
-    (3_00_000, 0.0),
-    (5_00_000, 0.05),
-    (10_00_000, 0.20),
-    (float("inf"), 0.30),
-]
-
-OLD_SLABS_SUPER_SENIOR = [     # 80 years and above
-    (5_00_000, 0.0),
-    (10_00_000, 0.20),
-    (float("inf"), 0.30),
-]
-
-NEW_SLABS = [
-    (3_00_000, 0.0),
-    (7_00_000, 0.05),
-    (10_00_000, 0.10),
-    (12_00_000, 0.15),
-    (15_00_000, 0.20),
-    (float("inf"), 0.30),
-]
-
+OLD_SLABS = list(LEGACY.old)
+OLD_SLABS_SENIOR = list(LEGACY.senior)
+OLD_SLABS_SUPER_SENIOR = list(LEGACY.super_senior)
+NEW_SLABS = list(LEGACY.new)
+CESS_RATE = LEGACY.cess
 
 AGE_BRACKETS = ("below_60", "senior", "super_senior")
 
@@ -50,70 +20,53 @@ def old_slabs_for_age(age_bracket: str | None) -> list:
     return OLD_SLABS
 
 
-def _apply_slabs(income: float, slabs: list) -> float:
-    if income <= 0:
-        return 0.0
-    tax = 0.0
+def slab_breakdown(income: float, slabs: Sequence[tuple[float, float]]) -> list[dict[str, float]]:
+    """Keep the occupied portion of each band, including the nil-rate band."""
+    rows = []
     lower = 0.0
     for upper, rate in slabs:
         if income <= lower:
             break
-        tax += (min(income, upper) - lower) * rate
+        amount = min(income, upper) - lower
+        rows.append({"amount": amount, "rate": rate, "tax": percent_of(amount, rate)})
         lower = upper
-    return tax
+    return rows
 
 
-def calculate_old_regime_tax(income: float, age_bracket: str | None = None) -> float:
-    return _apply_slabs(income, old_slabs_for_age(age_bracket))
+def _apply_slabs(income: float, slabs: Sequence[tuple[float, float]]) -> float:
+    return sum((row["tax"] for row in slab_breakdown(income, slabs)), 0.0)
 
 
-def calculate_new_regime_tax(income: float) -> float:
-    return _apply_slabs(income, NEW_SLABS)
+def calculate_old_regime_tax(income: float, age_bracket: str | None = None, *,
+                           policy: Policy = LEGACY, resident: bool = True) -> float:
+    return _apply_slabs(income, policy.slabs("old", age_bracket, resident))
 
 
-def apply_rebate_87a(
-    tax: float,
-    income: float,
-    regime: str,
-    total_income: float | None = None,
-) -> float:
-    """Returns the tax remaining after the Section 87A rebate.
+def calculate_new_regime_tax(income: float, policy: Policy = LEGACY) -> float:
+    return _apply_slabs(income, policy.new)
 
-    `income` is the income taxed at slab rates, which is what the rebate is
-    computed against. `total_income` is the taxpayer's whole income including
-    capital gains charged at special rates: eligibility is tested on that, not
-    on the slab portion alone. Without the distinction, someone with 3 lakh of
-    salary and 10 lakh of long-term capital gains was granted the rebate on the
-    strength of the 3 lakh, even though their total income is 13 lakh and no
-    rebate is due at all.
 
-    This helper handles the slab-tax component. Special-rate cases near the
-    rebate ceiling require manual review in the workflow.
-    """
-    if regime == "old":
-        limit, max_rebate = REBATE_87A_OLD_INCOME_LIMIT, REBATE_87A_OLD_MAX
-    elif regime == "new":
-        limit, max_rebate = REBATE_87A_NEW_INCOME_LIMIT, REBATE_87A_NEW_MAX
-    else:
+def rebate_parts(policy: Policy, regime: str, resident: bool, total: float, slab_tax: float,
+                 special: float = 0, protected: float = 0) -> tuple[float, float]:
+    """Regular rebate and rebate marginal relief. Listed LTCG tax is protected."""
+    if regime not in ("old", "new"):
         raise ValueError(f"Unknown regime: {regime}")
+    if not resident:
+        return 0., 0.
+    limit, maximum = policy.rebate if regime == "new" else policy.old_rebate
+    eligible = slab_tax + max(0., special - protected)
+    cap = eligible if regime == "old" else slab_tax
+    if total <= limit:
+        return min(maximum, cap), 0.
+    if regime == "old":
+        return 0., 0.
+    return 0., min(cap, max(0., eligible - (total - limit)))
 
-    tested = income if total_income is None else total_income
 
-    if tested <= limit:
-        return max(0.0, tax - min(tax, max_rebate))
-
-    # Marginal relief, new regime only. Crossing 7,00,000 by a rupee would
-    # otherwise cost about 25,000 in tax, so the law caps the liability at the
-    # amount by which income exceeds the threshold. It runs out around
-    # 7,27,777, where ordinary tax becomes the smaller of the two. The old
-    # regime has no equivalent -- its 5,00,000 rebate is a genuine cliff, which
-    # is exactly why n10_optimize advises taxpayers sitting just above it.
-    if regime == "new":
-        excess = tested - limit
-        if tax > excess:
-            return max(0.0, excess)
-
-    return tax
+def apply_rebate_87a(tax: float, income: float, regime: str, total_income: float | None = None,
+                     *, policy: Policy = LEGACY, resident: bool = True) -> float:
+    total = income if total_income is None else total_income
+    return tax - sum(rebate_parts(policy, regime, resident, total, tax))
 
 
 def apply_cess(tax: float) -> float:

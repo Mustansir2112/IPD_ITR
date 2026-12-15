@@ -75,7 +75,7 @@ def _keyword_business_type(*sources) -> str | None:
     return None
 
 
-CLASSIFY_PROMPT = """Identify the line of business of an Indian taxpayer for FY 2024-25 \
+CLASSIFY_PROMPT = """Identify the line of business of an Indian taxpayer for the stated income period \
 from the documents they uploaded.
 
 DOCUMENTS UPLOADED:

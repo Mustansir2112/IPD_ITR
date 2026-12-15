@@ -1,3 +1,5 @@
+from tax.policies import for_state
+from ocr.documents import verify_period
 from pathlib import Path
 
 from graph.state import ITRState
@@ -26,10 +28,21 @@ def ingest_documents(state: ITRState) -> dict:
             "current_phase": "ingestion_complete",
         }
 
+    policy = for_state(state)
+    seen: set[str] = set()
     for path in paths:
         filename = Path(path).name
         text, method = extract_text_from_pdf(path)
 
+        try:
+            verify_period(text, policy)
+            if text and text in seen:
+                raise ValueError("Duplicate document. Upload each statement only once.")
+            seen.add(text)
+        except ValueError as exc:
+            return {"validation_flags": [{"field": "documents", "severity": "error",
+                                          "issue": f"{filename}: {exc}"}],
+                    "current_phase": "validation_blocked"}
         raw_documents.append({
             "filename": filename,
             "raw_text": text,

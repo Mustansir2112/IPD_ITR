@@ -9,6 +9,7 @@ cap or the failure path applies to both tracks automatically.
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.types import interrupt
+from tax.policies import for_state
 
 from agents.models import gemini_flash, groq_large, invoke_with_retry, local_interview, response_text
 from graph.state import ITRState
@@ -50,7 +51,9 @@ def run_discovery_turn(
             "current_phase": "deductions_discovered",
         }
 
+    policy = for_state(state)
     prompt = [
+        SystemMessage(content=f"{policy.label}, {policy.law}. Ask only for facts. Never supply tax advice."),
         SystemMessage(content=system_prompt.format(token=COMPLETION_TOKEN)),
         SystemMessage(content=f"KNOWN FINANCIAL DATA:\n{known_data}"),
         *history,

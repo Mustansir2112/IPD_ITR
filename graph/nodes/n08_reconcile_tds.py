@@ -1,3 +1,4 @@
+from tax.policies import for_state
 from graph.state import ITRState
 from tax.money import optional_amount
 
@@ -21,6 +22,19 @@ def reconcile_tds(state: ITRState) -> dict:
     partb = state.get("form16_partb") or {}
     form26as = state.get("form26as") or {}
 
+    reported = optional_amount(form26as.get("interest_income_reported"))
+    profile = state.get("deduction_profile") or {}
+    interest = (profile.get("deposit_interest") or 0.) + (profile.get("savings_interest") or 0.)
+    total = optional_amount(form26as.get("total_tax_credit"))
+    if total is not None:
+        credits = sum(optional_amount(form26as.get(k)) or 0. for k in (
+            "total_tds_salary", "total_tds_non_salary", "total_tcs", "advance_tax_paid", "self_assessment_tax_paid"))
+        if abs(total - credits) > .01:
+            flags.append({"field": "credits", "severity": "error",
+                          "issue": "Annual credit totals disagree with the payments. Reconcile the statement."})
+    if reported and abs(reported - interest) > .01:
+        flags.append({"field": "interest_income", "severity": "error",
+                      "issue": "Reconcile the interest on the annual statement with the declared interest."})
     sources = {
         "Form 16 Part A": optional_amount(parta.get("tds_total")),
         "Form 16 Part B": optional_amount(partb.get("tds_as_per_form16")),
@@ -98,6 +112,9 @@ def reconcile_tds(state: ITRState) -> dict:
         })
         audit.append("n08_reconcile_tds: no Form 26AS to verify against")
 
+    policy = for_state(state)
+    flags = [dict(flag, issue=policy.document_label(flag["issue"])) for flag in flags]
+    audit = [policy.document_label(line) for line in audit]
     return {
         "tds_mismatch_detected": mismatch_detected,
         "tds_mismatch_amount": mismatch_amount,

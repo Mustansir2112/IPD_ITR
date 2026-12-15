@@ -9,6 +9,7 @@ than quietly changing what the demo proves.
 """
 
 from pathlib import Path
+import re
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
@@ -190,8 +191,32 @@ SAMPLES = {
 }
 
 
+def business_period_samples() -> dict[str, list[str]]:
+    """Business examples whose printed dates agree with each selectable policy."""
+    result = {}
+    for start, key in ((2024, "FY2024-25"), (2025, "FY2025-26"), (2026, "TY2026-27")):
+        end = start + 1
+        period = f"{start}-{str(end)[-2:]}"
+        if key.startswith("FY"):
+            heading = f"Financial Year: {period}    Assessment Year: {end}-{str(end + 1)[-2:]}"
+        else:
+            heading = f"Tax Year: {period}"
+
+        def shift_years(line: str) -> str:
+            return re.sub(r"2024|2025", lambda match: str(int(match.group()) + start - 2024), line)
+
+        pl = [shift_years(line) for line in PL_STATEMENT]
+        pl.insert(6, heading)
+        bank = [shift_years(line) for line in BANK_STATEMENT]
+        bank.insert(5, heading)
+        suffix = str(start)
+        result[f"business_profit_loss_{suffix}.pdf"] = pl
+        result[f"business_bank_statement_{suffix}.pdf"] = bank
+    return result
+
+
 def main() -> None:
-    for name, lines in SAMPLES.items():
+    for name, lines in {**SAMPLES, **business_period_samples()}.items():
         print(f"wrote {write_pdf(name, lines)}")
 
 

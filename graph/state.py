@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Annotated, List, Literal, Optional, TypedDict
 
+from tax.policies import DEFAULT, get_policy
 from langgraph.graph.message import add_messages
 
 
@@ -10,8 +11,17 @@ class ITRState(TypedDict):
     # -- Session --------------------------------------------------------------
     session_id: str
     demo_mode: bool
-    assessment_year: str                       # "2025-26"
-    financial_year: str                        # "2024-25"
+    tax_period: str
+    policy_id: str
+    legislation: str
+    schema_version: int
+    financial_year: str
+    assessment_year: str | None
+    resident: bool
+    age_group: str | None
+    government_employer: bool
+    evidence: List[dict]
+    rule_sources: List[dict]
     uploaded_file_paths: List[str]
 
     # -- Identity ---------------------------------------------------------------
@@ -24,6 +34,7 @@ class ITRState(TypedDict):
     # -- Parsed salaried data -------------------------------------------------------
     form16_parta: Optional[dict]
     form16_partb: Optional[dict]
+    non_salary_certificate: Optional[dict]
     form26as: Optional[dict]
     bank_analysis: Optional[dict]
     # An employer's salary certificate / income-proof letter. Not a Form 16 --
@@ -97,18 +108,26 @@ class ITRState(TypedDict):
     current_phase: str
 
 
-def make_initial_state(session_id: str, uploaded_file_paths: List[str]) -> dict:
+def make_initial_state(session_id: str, uploaded_file_paths: List[str], tax_period: str = DEFAULT,
+                       resident: bool = True, age_group: str | None = None, government_employer: bool = False) -> dict:
+    policy = get_policy(tax_period)
+    policy.slabs("old", age_group, resident)
     return {
+        "tax_period": policy.key, "policy_id": policy.metadata()["policy_id"],
+        "legislation": policy.law, "schema_version": policy.metadata()["schema_version"],
+        "resident": resident, "age_group": age_group, "government_employer": government_employer,
+        "evidence": [], "rule_sources": [],
         "demo_mode":                     False,
         "session_id":                    session_id,
-        "assessment_year":               "2025-26",
-        "financial_year":                "2024-25",
+        "assessment_year":               policy.assessment,
+        "financial_year":                policy.year,
         "uploaded_file_paths":           uploaded_file_paths,
         "user_pan":                      None,
         "identity_verified":             False,
         "raw_documents":                 [],
         "form16_parta":                  None,
         "form16_partb":                  None,
+        "non_salary_certificate": None,
         "form26as":                      None,
         "bank_analysis":                 None,
         "salary_certificate":            None,

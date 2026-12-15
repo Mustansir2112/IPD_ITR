@@ -2,30 +2,9 @@ import json
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from agents.models import (
-    gemini_flash,
-    gemini_pro,
-    groq_large,
-    invoke_with_retry,
-    response_text,
-)
+from tax.policies import SOURCES, for_state
 from config import settings
 from graph.state import ITRState
-
-XAI_PROMPT = """Explain to an Indian taxpayer, in plain language they can understand \
-without any tax knowledge, why their final tax for FY 2024-25 came out the way it did.
-
-Write 3 short paragraphs, no headings, no bullet points, under 220 words total:
-1. State the total income including any special-rate gains and the final tax liability.
-Describe only the liability here. The payment and refund calculation is printed separately.
-2. Describe only the deductions actually applied. Zero claimed does not mean zero invested.
-3. State which regime the user chose. They may have chosen the higher liability.
-
-Every figure below is already correct. Quote them exactly and never compute a new one.
-
-{facts}
-"""
-
 
 def _num(value) -> float:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
@@ -53,24 +32,28 @@ def _rupees(value) -> str:
 def _facts(state: ITRState) -> str:
     breakdown = state.get("final_tax_breakdown") or {}
     profile = breakdown.get("chapter_via") or {}
+    sections = for_state(state).sections
     lines = [
         f"Regime chosen: {state.get('user_chosen_regime')}",
-        f"ITR form: {state.get('itr_form_type')}",
-        f"Ordinary income before deductions: {_rupees(breakdown.get('gross_total_income'))}",
-        f"Total deductions applied: {_rupees(breakdown.get('total_deductions'))}",
+        f"Illustrative form: {state.get('itr_form_type')}",
+        f"Gross salary: {_rupees(breakdown.get('gross_salary'))}",
+        f"Standard deduction already applied: {_rupees(breakdown.get('standard_deduction'))}",
+        f"Professional tax deducted: {_rupees(breakdown.get('professional_tax'))}",
+        f"Ordinary income after salary adjustments: {_rupees(breakdown.get('gross_total_income'))}",
+        f"Further deductions: {_rupees(breakdown.get('total_deductions'))}",
         f"Income taxed at slab rates: {_rupees(breakdown.get('taxable_income'))}",
         f"Total income including gains: {_rupees(breakdown.get('total_income_including_gains'))}",
         f"Capital gains tax: {_rupees(breakdown.get('capital_gains_tax'))}",
         f"Tax before rebate: {_rupees(breakdown.get('tax_on_income'))}",
-        f"Section 87A rebate: {_rupees(breakdown.get('rebate_87a'))}",
+        f"Section {sections['rebate']} rebate and relief: {_rupees(breakdown.get('rebate_87a'))}",
         f"Surcharge: {_rupees(breakdown.get('surcharge'))}",
         f"Health and education cess: {_rupees(breakdown.get('cess'))}",
         f"Total tax liability: {_rupees(breakdown.get('total_tax_liability'))}",
-        f"80C claimed: {_rupees(profile.get('total_80c'))}",
-        f"80G deduction claimed: {_rupees(profile.get('donations_80g'))}",
-        f"NPS 80CCD(1B): {_rupees(profile.get('nps_additional'))}",
-        f"HRA exemption: {_rupees(profile.get('hra_exemption_calculated'))}",
-        f"Health insurance 80D: {_rupees(_num(profile.get('health_insurance_self')) + _num(profile.get('health_insurance_parents')))}",
+        f"Investments claimed: {_rupees(profile.get('total_80c'))}",
+        f"Eligible donations: {_rupees(profile.get('donations_80g'))}",
+        f"Additional NPS: {_rupees(profile.get('nps_additional'))}",
+        f"HRA exemption: {_rupees(breakdown.get('hra_exemption'))}",
+        f"Health insurance: {_rupees(_num(profile.get('health_insurance_self')) + _num(profile.get('health_insurance_parents')))}",
     ]
     return "\n".join(lines)
 
@@ -83,32 +66,9 @@ def _payment_summary(breakdown: dict) -> str:
                 f"a refund of {_rupees(-net)}" if net < 0 else "a nil balance")
     return (f"Tax liability is {_rupees(breakdown.get('total_tax_liability'))}. "
             f"Your payments include {_rupees(tds)} in TDS and {_rupees(other)} "
-            f"in advance and self-assessment tax. After credits and rounding, "
+            f"in advance and self-assessment tax, plus {_rupees(breakdown.get('tcs'))} in TCS. "
+            f"After credits and rounding, "
             f"the draft shows {position}.")
-
-
-def _generate_explanation(state: ITRState) -> tuple[str, list[str]]:
-    """Gemini Pro writes best, but every Pro-tier model returns 429 almost
-    immediately on the free tier and even Flash is capped at a few requests a
-    day. Each fallback keeps the taxpayer's return alive rather than failing it
-    over a quota; Groq is last because its prose is the least polished."""
-    prompt = XAI_PROMPT.format(
-        regime=state.get("user_chosen_regime") or "chosen", facts=_facts(state)
-    )
-    notes = []
-    for model, name in (
-        (gemini_pro, "gemini pro"),
-        (gemini_flash, "gemini flash"),
-        (groq_large, "groq"),
-    ):
-        try:
-            text = response_text(invoke_with_retry(model, prompt, max_attempts=2)).strip()
-            if text:
-                notes.append(f"n14_generate_outputs: explanation written by {name}")
-                return text, notes
-        except Exception as e:
-            notes.append(f"n14_generate_outputs: {name} unavailable ({type(e).__name__})")
-    return "", notes
 
 
 def _build_pdf(path: Path, state: ITRState, explanation: str) -> None:
@@ -121,21 +81,23 @@ def _build_pdf(path: Path, state: ITRState, explanation: str) -> None:
         PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
     )
 
+    policy = for_state(state)
+    sections = policy.sections
     styles = getSampleStyleSheet()
     body = ParagraphStyle("body", parent=styles["Normal"], fontSize=9, leading=13, alignment=TA_LEFT)
     h1 = ParagraphStyle("h1", parent=styles["Heading1"], fontSize=15, spaceAfter=8)
     h2 = ParagraphStyle("h2", parent=styles["Heading2"], fontSize=11, spaceBefore=10, spaceAfter=5)
 
     def table(rows, widths=(95 * mm, 65 * mm)):
-        t = Table(rows, colWidths=list(widths), hAlign="LEFT")
+        t = Table(rows, repeatRows=1, colWidths=list(widths), hAlign="LEFT")
         t.setStyle(TableStyle([
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
             ("FONTSIZE", (0, 0), (-1, -1), 9),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+            ("TOPPADDING", (0, 0), (-1, -1), 2),
             ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#B0B7C3")),
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E8ECF3")),
-            ("ALIGN", (1, 0), (1, -1), "RIGHT"),
+            ("ALIGN", (1, 0), (-1, -1), "RIGHT"),
         ]))
         return t
 
@@ -150,17 +112,52 @@ def _build_pdf(path: Path, state: ITRState, explanation: str) -> None:
     # Table and PageBreak that follows.
     story: list = []
 
+    def income_rows(*regimes):
+        rows = []
+        if any(r.get("gross_salary") for r in regimes):
+            for label, key in (
+                ("Gross salary", "gross_salary"),
+                ("Less HRA exemption", "hra_exemption"),
+                ("Less LTA exemption", "lta_exemption"),
+                (f"Less standard deduction ({sections['standard_deduction']})", "standard_deduction"),
+                ("Less professional tax", "professional_tax"),
+                ("Income from salary", "salary_income"),
+            ):
+                rows.append([label, *(_rupees(r.get(key)) for r in regimes)])
+        for label, key in (
+            ("Business income", "business_income"),
+            ("Other income", "other_income"),
+            ("Slab-rated gains", "slab_gains"),
+            ("Ordinary income", "gross_total_income"),
+            ("Special-rate income", "special_rate_income"),
+            ("Gross total including gains", "total_gross_income"),
+            ("Less further deductions", "total_deductions"),
+            ("Income taxed at slab rates", "taxable_income"),
+            ("Total income including gains", "total_income_including_gains"),
+        ):
+            if key in {"business_income", "other_income", "special_rate_income", "slab_gains"} and not any(r.get(key) for r in regimes):
+                continue
+            rows.append([label, *(_rupees(r.get(key)) for r in regimes)])
+        return rows
+
+    def balance(regime):
+        value = _num(regime.get("net_payable_or_refund"))
+        return ("Pay " if value > 0 else "Refund " if value < 0 else "") + _rupees(abs(value))
+
     # Page 1 -- taxpayer and filing information
     story.append(Paragraph("Draft Tax Computation", h1))
     story.append(Paragraph(
-        f"Assessment Year {state.get('assessment_year')} &nbsp;|&nbsp; "
-        f"Financial Year {state.get('financial_year')}", body))
+        f"{policy.label} | {policy.law} | Simulation only", body))
+    story.append(Paragraph("Interest and filing fees are outside this estimate. This is not a filing form.", body))
     story.append(Spacer(1, 8))
     story.append(table([
         ["Field", "Value"],
         ["PAN", state.get("user_pan") or "not available"],
-        ["ITR form", state.get("itr_form_type") or "not determined"],
+        ["Illustrative form", state.get("itr_form_type") or "not determined"],
         ["Taxpayer type", state.get("taxpayer_type") or "salaried"],
+        ["Residence", "Resident" if state.get("resident", True) else "Non-resident"],
+        ["Age group", str(breakdown.get("age_bracket") or "unspecified").replace("_", " ")],
+        ["Recommended regime", state.get("recommended_regime") or "-"],
         ["Selected regime", (state.get("user_chosen_regime") or "").upper() or "not chosen"],
         ["Identity verified", "Yes" if state.get("identity_verified") else "No"],
         ["Session", state.get("session_id") or ""],
@@ -171,8 +168,10 @@ def _build_pdf(path: Path, state: ITRState, explanation: str) -> None:
         ["Description", "Amount"],
         ["Total tax liability", _rupees(breakdown.get("total_tax_liability"))],
         ["TDS", _rupees(breakdown.get("tds_already_paid"))],
-        ["Advance and self-assessment tax", _rupees(breakdown.get("advance_tax_paid"))],
-        ["Taxes already paid", _rupees(_num(breakdown.get("tds_already_paid")) + _num(breakdown.get("advance_tax_paid")))],
+        ["TCS", _rupees(breakdown.get("tcs"))],
+        ["Advance tax", _rupees(breakdown.get("advance_only"))],
+        ["Self-assessment tax", _rupees(breakdown.get("self_assessment_tax"))],
+        ["Taxes already paid", _rupees(breakdown.get("total_paid"))],
         ["Amount payable" if net > 0 else "Refund due" if net < 0 else "Nil balance", _rupees(abs(net))],
     ]))
 
@@ -181,10 +180,7 @@ def _build_pdf(path: Path, state: ITRState, explanation: str) -> None:
     story.append(Paragraph("Income and Deductions", h1))
     story.append(table([
         ["Income", "Amount"],
-        ["Ordinary income before deductions", _rupees(breakdown.get("gross_total_income"))],
-        ["Total deductions", "(" + _rupees(breakdown.get("total_deductions")) + ")"],
-        ["Income taxed at slab rates", _rupees(breakdown.get("taxable_income"))],
-        ["Total income including gains", _rupees(breakdown.get("total_income_including_gains"))],
+        *income_rows(breakdown),
     ] + ([
         ["Surcharge at {:.0%}".format(breakdown.get("surcharge_rate") or 0),
          _rupees(breakdown.get("surcharge_before_relief"))],
@@ -192,38 +188,67 @@ def _build_pdf(path: Path, state: ITRState, explanation: str) -> None:
         ["Less: marginal relief", "(" + _rupees(breakdown.get("marginal_relief")) + ")"],
     ] if (breakdown.get("marginal_relief") or 0) > 0 else [])))
     story.append(Spacer(1, 10))
-    story.append(Paragraph("Deductions claimed", h2))
+    story.append(Paragraph("Further deductions", h2))
     story.append(table([
         ["Section", "Amount"],
-        ["Employer NPS (80CCD(2))", _rupees(breakdown.get("employer_nps") or profile.get("employer_nps"))],
-        ["80C investments", _rupees(profile.get("total_80c"))],
-        ["80CCD(1B) NPS", _rupees(profile.get("nps_additional"))],
-        ["80D health insurance (self)", _rupees(profile.get("health_insurance_self"))],
-        ["80D health insurance (parents)", _rupees(profile.get("health_insurance_parents"))],
-        ["HRA exemption", _rupees(breakdown.get("hra_exemption"))],
-        ["24(b) home loan interest", _rupees(profile.get("home_loan_interest"))],
-        ["80G donations", _rupees(profile.get("donations_80g"))],
+        [f"Employer NPS ({sections['employer_nps']})", _rupees(breakdown.get("employer_nps") or profile.get("employer_nps"))],
+        [f"{sections['investments']} investments", _rupees(profile.get("total_80c"))],
+        ["Employee NPS included above", _rupees(profile.get("employee_nps"))],
+        [f"{sections['additional_nps']} NPS", _rupees(profile.get("nps_additional"))],
+        [f"{sections['health_insurance']} health insurance (self)", _rupees(profile.get("health_insurance_self"))],
+        [f"{sections['health_insurance']} health insurance (parents)", _rupees(profile.get("health_insurance_parents"))],
+        [f"{sections['education']} education loan interest", _rupees(profile.get("education_loan_interest"))],
+        ["Savings and deposit interest", _rupees(profile.get("interest_deduction"))],
+        [f"{sections['housing']} home loan interest", _rupees(profile.get("home_loan_interest"))],
+        [f"{sections['donations']} donations", _rupees(profile.get("donations_80g"))],
     ]))
+
+    gains = breakdown.get("capital_gains_breakdown") or {}
+    if gains.get("total_gains"):
+        story.append(Paragraph("Special-rate tax before rebate", h2))
+        story.append(table([["Category", "Tax"]] + [
+            [title, _rupees(gains.get(field))] for title, field in (
+                (f"Equity short term ({sections['equity_stcg']})", "equity_stcg_tax"),
+                (f"Equity long term ({sections['equity_ltcg']})", "equity_ltcg_tax"),
+                (f"Property long term ({sections['property_ltcg']})", "property_ltcg_tax"),
+                ("Debt long term", "debt_ltcg_tax"))]))
+        story.append(Paragraph("Equity exemption used " + _rupees(gains.get("section_112a_exemption_used"))
+                               + ". Unused basic exemption applied " + _rupees(gains.get("basic_exemption_used")), body))
 
     # Page 3 -- regime comparison
     story.append(PageBreak())
     story.append(Paragraph("Tax Computation", h1))
     chosen = (state.get("user_chosen_regime") or "").upper()
-    story.append(Paragraph(f"Computed under the <b>{chosen}</b> regime.", body))
+    story.append(Paragraph(
+        f"{policy.label} | {policy.law} "
+        f"&nbsp; | &nbsp; Selected regime <b>{chosen}</b>", body))
     story.append(Spacer(1, 8))
-    story.append(table([
-        ["Line", "Old regime", "New regime"],
-        ["Ordinary income before deductions", _rupees(old_regime.get("gross_total_income")), _rupees(new_regime.get("gross_total_income"))],
-        ["Total deductions", _rupees(old_regime.get("total_deductions")), _rupees(new_regime.get("total_deductions"))],
-        ["Income taxed at slab rates", _rupees(old_regime.get("taxable_income")), _rupees(new_regime.get("taxable_income"))],
-        ["Total income including gains", _rupees(old_regime.get("total_income_including_gains")), _rupees(new_regime.get("total_income_including_gains"))],
-        ["Capital gains tax", _rupees(old_regime.get("capital_gains_tax")), _rupees(new_regime.get("capital_gains_tax"))],
-        ["Tax on income", _rupees(old_regime.get("tax_on_income")), _rupees(new_regime.get("tax_on_income"))],
-        ["Section 87A rebate", _rupees(old_regime.get("rebate_87a")), _rupees(new_regime.get("rebate_87a"))],
-        ["Surcharge", _rupees(old_regime.get("surcharge")), _rupees(new_regime.get("surcharge"))],
-        ["Cess", _rupees(old_regime.get("cess")), _rupees(new_regime.get("cess"))],
-        ["Total tax liability", _rupees(old_regime.get("total_tax_liability")), _rupees(new_regime.get("total_tax_liability"))],
-    ], widths=(70 * mm, 45 * mm, 45 * mm)))
+    widths = (70 * mm, 45 * mm, 45 * mm)
+    comparison = [["Line", "Old regime", "New regime"], *income_rows(old_regime, new_regime)]
+    for label, key in (
+        ("Tax at slab rates", "tax_on_income"),
+        (f"Less Section {sections['rebate']} rebate", "rebate"),
+        ("Less rebate marginal relief", "rebate_relief"),
+        ("Capital gains tax", "capital_gains_tax"),
+        ("Surcharge before relief", "surcharge_before_relief"),
+        ("Less surcharge marginal relief", "surcharge_relief"),
+        ("Health and education cess (4%)", "cess"),
+        ("Total tax liability", "total_tax_liability"),
+        ("Less TCS", "tcs"),
+        ("Less TDS", "tds_already_paid"),
+        ("Less advance and self-assessment tax", "advance_tax_paid"),
+    ):
+        comparison.append([label, _rupees(old_regime.get(key)), _rupees(new_regime.get(key))])
+    comparison.append(["Balance after rounding", balance(old_regime), balance(new_regime)])
+    story.append(table(comparison, widths=widths))
+    bands = breakdown.get("slab_breakdown") or []
+    if bands:
+        story.append(Paragraph(f"{chosen.title()} regime slab calculation", h2))
+        story.append(table([
+            ["Income in this band", "Rate", "Tax"],
+            *[[_rupees(b["amount"]), f'{b["rate"]:.0%}', _rupees(b["tax"])] for b in bands],
+            ["Tax before rebate and cess", "", _rupees(breakdown.get("tax_on_income"))],
+        ], widths=widths))
     if state.get("recommendation_reason"):
         story.append(Spacer(1, 8))
         story.append(Paragraph("Why this regime", h2))
@@ -269,6 +294,8 @@ def _build_pdf(path: Path, state: ITRState, explanation: str) -> None:
     # Page 6 -- validation flags
     story.append(PageBreak())
     story.append(Paragraph("Validation Checks", h1))
+    story.append(Paragraph(f"{policy.label} | {policy.law} | {policy.metadata()['policy_id']}", body))
+    story.append(Spacer(1, 8))
     flags = state.get("validation_flags") or []
     if flags:
         # Issue text is wrapped in a Paragraph so long messages wrap inside the
@@ -281,7 +308,17 @@ def _build_pdf(path: Path, state: ITRState, explanation: str) -> None:
             ])
         story.append(table(rows, widths=(22 * mm, 40 * mm, 98 * mm)))
     else:
-        story.append(Paragraph("All validation checks passed with no issues.", body))
+        story.append(Paragraph("No issues detected by the supported checks. Verify the draft before use.", body))
+
+    story.append(Paragraph("Statutory references", h2))
+    story.append(Paragraph(
+        f"New regime section {sections['new_regime']}. Rebate section {sections['rebate']}. "
+        f"Rounding section {sections['rounding']}.", body))
+    for source in policy.sources:
+        title = {"act": "Income-tax Act, 2025 as amended", "rules": "Income-tax Rules, 2026",
+                 "finance": "Finance Act, 2026", "annual": "Form 168 guidance",
+                 "transition": "Annual statement transition"}.get(source, "Income Tax Department rate table")
+        story.append(Paragraph(f'<link href="{escape(SOURCES[source])}" color="#245A73">{title}</link>', body))
 
     if state.get("errors"):
         story.append(Spacer(1, 10))
@@ -306,11 +343,8 @@ def generate_outputs(state: ITRState) -> dict:
     output_dir = Path(settings.OUTPUT_DIR)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    if state.get("demo_mode") or settings.APP_MODE == "team":
-        explanation, notes = _facts(state), ["Explanation rendered from computed figures."]
-    else:
-        explanation, notes = _generate_explanation(state)
-    audit.extend(notes)
+    explanation = _facts(state)
+    audit.append("Explanation rendered from the selected policy and computed figures.")
 
     json_path = output_dir / f"{session_id}_ITR.json"
     try:

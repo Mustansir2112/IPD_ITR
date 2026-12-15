@@ -8,7 +8,9 @@ from weakref import WeakValueDictionary
 from api.answers import validate_answer
 from api.uploads import save_uploads
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from typing import Annotated
+from tax.policies import DEFAULT, for_state, REGISTRY
+from fastapi import Form, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from langchain_core.runnables import RunnableConfig
@@ -53,6 +55,16 @@ def _schedule(session_id, command):
                     await get_graph().ainvoke(command, config=config)
             else:
                 await get_graph().ainvoke(command, config=config)
+        except ValueError as exc:
+            # Never present a partial computation when input validation failed.
+            detail = str(exc)
+            if not detail.startswith(("Pension salary", "Employee pension", "Amounts must", "Exempt allowances",
+                                      "Deduction amounts", "Amount exceeds", "Enter a rupee", "Unsupported tax period")):
+                detail = "An amount or document could not be verified. Review the inputs and start again."
+            await get_graph().aupdate_state(config, {
+                "current_phase": "validation_blocked", "final_outputs_ready": False,
+                "validation_flags": [{"field": "inputs", "severity": "error", "issue": detail}]},
+                as_node="n14_generate_outputs")
         except Exception:
             message = "Processing stopped. Check the documents and start a new session."
             _run_failures[session_id] = message
@@ -134,8 +146,12 @@ def _build_event(snapshot) -> dict:
     values: dict = snapshot.values or {}
     interrupt_data, interrupt_id = _pending_interrupt(snapshot)
     session_id = values.get("session_id")
-    if session_id in _run_failures or values.get("assessment_year") != "2025-26":
-        values = {**values, "current_phase": "error", "errors": ["Start a new session for AY 2025–26."]}
+    try:
+        metadata = for_state(values).metadata()
+    except ValueError:
+        metadata = {}
+    if session_id in _run_failures or not metadata:
+        values = {**values, "current_phase": "error", "errors": ["Unsupported saved period or failed run."]}
     if session_id in _running_tasks or values.get("current_phase") in ("error", "validation_blocked"):
         interrupt_data, interrupt_id = None, None
     phase = values.get("current_phase", "initialized")
@@ -143,6 +159,7 @@ def _build_event(snapshot) -> dict:
         values = {**values, "current_phase": "error"}
         phase = "error"
     return {
+        "policy": metadata,
         "phase": phase,
         "percent": percent_for(phase),
         "status": _derive_status(values, interrupt_data),
@@ -154,8 +171,17 @@ def _build_event(snapshot) -> dict:
     }
 
 
+@app.get("/policies")
+async def policies():
+    return {"default": DEFAULT, "policies": [p.metadata() for p in REGISTRY.values()]}
+
+
 @app.post("/sessions/start", response_model=StartSessionResponse)
-async def start_session(files: list[UploadFile] = File(...)):
+async def start_session(files: list[UploadFile] = File(...),
+                        tax_period: Annotated[str, Form()] = DEFAULT,
+                        resident: Annotated[bool, Form()] = True,
+                        age_group: Annotated[str, Form()] = "below_60",
+                        government_employer: Annotated[bool, Form()] = False):
     """Saves the uploaded PDFs and starts the graph in the background.
 
     This must return in milliseconds. Awaiting graph.ainvoke() here would hold
@@ -170,10 +196,14 @@ async def start_session(files: list[UploadFile] = File(...)):
         )
 
     session_id = str(uuid.uuid4())
+    try:
+        initial_state = make_initial_state(session_id, [], tax_period, resident, age_group, government_employer)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     session_dir = Path(settings.UPLOAD_DIR) / session_id
     saved_paths = await save_uploads(files, session_dir)
 
-    initial_state = make_initial_state(session_id, saved_paths)
+    initial_state["uploaded_file_paths"] = saved_paths
     initial_state["demo_mode"] = settings.APP_MODE == "demo"
     config = _config(session_id)
 
@@ -270,11 +300,19 @@ async def resume_session(session_id: str, body: ResumeRequest):
     return ResumeResponse(session_id=session_id, status="resumed")
 
 
+def _valid_period(values: dict) -> bool:
+    try:
+        for_state(values)
+    except ValueError:
+        return False
+    return True
+
+
 def _can_review_donation(values: dict) -> bool:
     errors = {flag.get("field") for flag in values.get("validation_flags", [])
               if flag.get("severity") == "error"}
     return (values.get("current_phase") == "validation_blocked"
-            and values.get("assessment_year") == "2025-26" and errors == {"80G"}
+            and _valid_period(values) and errors == {"80G"}
             and bool((values.get("deduction_profile") or {}).get("donations_80g")))
 
 
@@ -310,6 +348,8 @@ async def get_results(session_id: str):
 
     status = _build_event(snapshot)["status"]
     return ResultsResponse(
+        policy=_build_event(snapshot)["policy"], rule_sources=values.get("rule_sources") or [],
+        evidence=values.get("evidence") or [],
         can_review_donation=_can_review_donation(values),
         session_id=session_id,
         status=status,
@@ -378,6 +418,11 @@ async def health():
     # because this check only tested for a non-empty key it kept reporting "ok"
     # while nb01, n06, n10 and n11 all failed with 404 model_not_found. Asking
     # the platform about each configured model costs no tokens and no quota.
+    if settings.APP_MODE == "local":
+        available = ollama_up and {settings.NUEXTRACT_MODEL, settings.LOCAL_CLASSIFY_MODEL} <= set(models)
+        return HealthResponse(status="ok" if available else "degraded", groq=False, gemini=False,
+                              ollama=available, models=models)
+
     groq_models = sorted({settings.GROQ_LARGE_MODEL, settings.GROQ_FAST_MODEL})
     retired: list[str] = []
     groq_ok = bool(settings.GROQ_API_KEY)

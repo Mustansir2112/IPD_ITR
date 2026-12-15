@@ -6,11 +6,12 @@ import {
   ScanLine,
 } from "lucide-react";
 import axios from "axios";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 
-import { startSession } from "../api/client";
+import type { TaxPolicy } from "../types";
+import { getPolicies, startSession } from "../api/client";
 import { Footer } from "../components/layout/Footer";
 import { Navbar } from "../components/layout/Navbar";
 import { SystemStatus } from "../components/layout/SystemStatus";
@@ -24,7 +25,7 @@ const STEPS = [
   {
     icon: ScanLine,
     title: "Your documents are read",
-    body: "Form 16, Form 26AS, bank statements and business accounts are parsed and their figures extracted.",
+    body: "Salary certificates, annual tax statements, bank statements and business accounts are parsed and their figures extracted.",
   },
   {
     icon: MessagesSquare,
@@ -44,14 +45,31 @@ const STEPS = [
 ];
 
 const DOCUMENTS = [
-  "Form 16 (Part A and Part B)",
-  "Form 26AS",
+  "Form 16 or Form 130 (salary)",
+  "Form 26AS or Form 168",
   "Bank statements",
   "Profit and loss or turnover statements",
   "Capital gains statements",
 ];
 
 export function LandingPage() {
+  const [policies, setPolicies] = useState<TaxPolicy[]>([]);
+  const [period, setPeriod] = useState("");
+  const [resident, setResident] = useState("true");
+  const [age, setAge] = useState("below_60");
+  const [government, setGovernment] = useState(false);
+  const policy = policies.find((item) => item.tax_period === period);
+  useEffect(() => {
+    let active = true;
+    getPolicies().then((data) => {
+      if (active) {
+        setPolicies(data.policies);
+        setPeriod(data.default);
+      }
+    }).catch(() => toast.error("Unable to load tax periods. Check the backend and reload."));
+    return () => { active = false; };
+  }, []);
+  const field = "mt-1 block w-full min-w-0 rounded-lg border border-ink-200 bg-white p-2 text-sm";
   const [files, setFiles] = useState<File[]>([]);
   const [starting, setStarting] = useState(false);
   const setSessionId = useSessionStore((s) => s.setSessionId);
@@ -61,7 +79,9 @@ export function LandingPage() {
     if (files.length === 0) return;
     setStarting(true);
     try {
-      const { session_id } = await startSession(files);
+      const { session_id } = await startSession(files, {
+        tax_period: period, resident, age_group: age, government_employer: String(government),
+      });
       setSessionId(session_id);
       navigate(`/processing/${session_id}`);
     } catch (error) {
@@ -80,7 +100,7 @@ export function LandingPage() {
       <main className="flex-1">
         <header className="border-b border-ink-200 bg-white">
           <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-            <p className="eyebrow text-accent-700">Income tax · FY 2024–25</p>
+            <p className="eyebrow text-accent-700">Income tax · {policy?.period_label}</p>
             <h1 className="mt-3 max-w-2xl text-4xl font-semibold tracking-tight text-ink-900 sm:text-5xl">
               Prepare your return
             </h1>
@@ -94,6 +114,34 @@ export function LandingPage() {
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <div className="animate-fade-up surface-raised p-5 sm:p-6">
               <SystemStatus />
+              <fieldset disabled={starting} className="mb-6 space-y-3 border-b border-ink-200 pb-5 text-sm text-ink-700">
+                <legend className="mb-2 font-semibold text-ink-900">Return details</legend>
+                <label className="block">Tax period
+                  <select className={field} value={period} onChange={e => setPeriod(e.target.value)}>
+                    {policies.map(item => <option key={item.tax_period} value={item.tax_period}>
+                      {item.period_label} · {item.legislation}
+                    </option>)}
+                  </select>
+                </label>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label>Residential status
+                    <select className={field} value={resident} onChange={e => setResident(e.target.value)}>
+                      <option value="true">Resident individual</option><option value="false">Non-resident individual</option>
+                    </select>
+                  </label>
+                  <label>Age at period end
+                    <select className={field} value={age} onChange={e => setAge(e.target.value)}>
+                      <option value="below_60">Below 60</option><option value="senior">60 to 79</option>
+                      <option value="super_senior">80 or older</option>
+                    </select>
+                  </label>
+                </div>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={government} onChange={e => setGovernment(e.target.checked)} />
+                  Central or state government employer
+                </label>
+                <p className="text-xs text-ink-500">Use documents from one period. Confirm residence and age before starting.</p>
+              </fieldset>
 
               <div className="flex items-baseline justify-between gap-4">
                 <h2 className="text-base font-semibold tracking-tight text-ink-900">
@@ -125,7 +173,7 @@ export function LandingPage() {
                 <button
                   type="button"
                   onClick={handleStart}
-                  disabled={files.length === 0 || starting}
+                  disabled={!policy || files.length === 0 || starting}
                   className="btn-primary w-full py-3 text-[0.9375rem]"
                 >
                   {starting ? (
@@ -150,7 +198,10 @@ export function LandingPage() {
                 {/* Replaces whatever is staged rather than appending, so
                     pressing both examples in turn does not file one return
                     containing a salaried AND a business taxpayer. */}
-                <SampleScenarios onLoad={setFiles} disabled={starting} />
+                <p className="text-xs text-ink-500">
+                  The business example matches the selected tax period. The salaried and extraction examples use FY 2024–25.
+                </p>
+                <SampleScenarios taxPeriod={period} onLoad={(loaded, targetPeriod) => { setPeriod(targetPeriod); setFiles(loaded); }} disabled={starting || !policy} />
               </div>
             </div>
 

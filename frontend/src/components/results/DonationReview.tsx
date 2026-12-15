@@ -28,14 +28,14 @@ export function DonationReview({ interrupt, submitting, onAnswer }: Props) {
 
   return (
     <form onSubmit={submit} className="space-y-4 text-sm text-ink-800">
-      <h2 className="text-lg font-semibold">Review your Section 80G donation</h2>
+      <h2 className="text-lg font-semibold">Review your Section {interrupt.section ?? "80G"} donation</h2>
       <p>
         The interview recorded {formatINR(interrupt.reported_amount)}. Only the old regime
         allows this deduction. Check the payment and category against your records.
       </p>
       <button type="button" disabled={submitting} onClick={() => onAnswer({ action: "exclude" })}
         className="btn-secondary w-full">
-        Continue without claiming 80G
+        Continue without claiming {interrupt.section ?? "80G"}
       </button>
       <p className="text-xs leading-relaxed text-ink-600">
         You can skip a mistaken entry, an in-kind gift or an uncertain claim. To include a donation,
@@ -56,11 +56,11 @@ export function DonationReview({ interrupt, submitting, onAnswer }: Props) {
       </label>
       {overCashLimit && (
         <p role="alert" className="text-payable-text">
-          Cash donations over {formatINR(interrupt.cash_limit)} are ineligible. Continue without claiming 80G.
+          Cash donations over {formatINR(interrupt.cash_limit)} are ineligible. Continue without claiming {interrupt.section ?? "80G"}.
         </p>
       )}
       <label className="block">
-        Schedule 80G category
+        {interrupt.section === "133" ? "Section 133" : "Schedule 80G"} category
         <select name="category" required defaultValue="" className={fieldStyle}>
           <option value="">Select a category</option>
           <option value="A">A · 100% without qualifying limit</option>

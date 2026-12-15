@@ -40,3 +40,5 @@ Document text:
 ---
 
 Label:
+
+Map Form 130 salary annexure to form16_partb, Form 130 TDS details to form16_parta, Form 168 annual statement to form26as. Never classify Form 16A or Form 131 as salary.

@@ -130,7 +130,7 @@ export function ResultsPage() {
             </div>
             <p className="mt-2 text-sm text-ink-700">
               {results.can_review_donation
-                ? "Review the donation in this session. You can also continue without a Section 80G claim."
+                ? `Review the donation in this session. You can also continue without a Section ${results.policy?.sections.donations ?? "80G"} claim.`
                 : "Review the issues below and start a new session with the corrected information."}
             </p>
           </div>
@@ -171,8 +171,9 @@ export function ResultsPage() {
                 Your draft computation is ready
               </h1>
               <div className="mt-3 flex flex-wrap items-center gap-2">
+                {results.policy && <Badge>{results.policy.period_label} · {results.policy.legislation}</Badge>}
                 {results.itr_form_type && (
-                  <Badge tone="info">{results.itr_form_type}</Badge>
+                  <Badge tone="info">Illustrative {results.itr_form_type}</Badge>
                 )}
                 <Badge>{regimeLabel(results.user_chosen_regime)}</Badge>
                 {results.taxpayer_type && (
@@ -233,6 +234,16 @@ export function ResultsPage() {
           </Card>
         )}
 
+        {results.policy && (
+          <details className="surface p-4 text-sm">
+            <summary className="cursor-pointer font-semibold text-accent-700">Policy and official references</summary>
+            <p className="mt-3">{results.policy.policy_id} · {results.policy.legislation}</p>
+            <p>New regime section {results.policy.sections.new_regime} · Rebate section {results.policy.sections.rebate}</p>
+            {results.policy.sources.map(url =>
+              <a key={url} className="mt-2 block break-all text-xs text-accent-700 underline" href={url} target="_blank" rel="noreferrer">{url}</a>
+            )}
+          </details>
+        )}
         <Card title="Deduction planning estimates">
           <OptimizationPanel
             suggestions={results.optimization_suggestions}

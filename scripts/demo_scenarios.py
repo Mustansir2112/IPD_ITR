@@ -26,7 +26,7 @@ def rupees(amount: float) -> str:
 
 
 def salaried(**overrides) -> ITRState:
-    state = make_initial_state("demo", [])
+    state = make_initial_state("demo", [], "FY2024-25")
     state["form26as"] = {"total_tds_salary": 0}
     state["deduction_profile"] = {}
     state.update(overrides)

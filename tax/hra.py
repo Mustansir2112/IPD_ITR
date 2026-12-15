@@ -1,20 +1,13 @@
-from typing import Optional
+from tax.policies import LEGACY, Policy
 
-# Metro cities for HRA purposes per Indian income tax rules: Delhi, Mumbai,
-# Kolkata, Chennai qualify for the 50%-of-basic condition; every other city
-# (Bangalore, Hyderabad, Pune, Ahmedabad included) is non-metro at 40%.
-METRO_CITIES = {"Mumbai", "Delhi", "Kolkata", "Chennai"}
-
+METRO_CITIES = set(LEGACY.cities)
 METRO_RATE = 0.50
 NON_METRO_RATE = 0.40
 
 
-# city_name is Optional because document extraction returns None for a missing
-# city -- callers should not have to guard before asking.
-def is_metro(city_name: Optional[str]) -> bool:
-    if not city_name:
-        return False
-    return city_name.strip().title() in METRO_CITIES
+def is_metro(city_name: str | None, policy: Policy = LEGACY) -> bool:
+    city = (city_name or "").strip().title()
+    return ("Bengaluru" if city == "Bangalore" else city) in policy.cities
 
 
 def calculate_hra_exemption(

@@ -21,7 +21,7 @@ export function OptimizationPanel({
   return (
     <div>
       <p className="mb-4 text-sm text-ink-700">
-        Estimates use this assessment year’s deduction rules. Eligibility and the chosen regime affect any saving.
+        Estimates use the selected period’s deduction rules. Eligibility and the chosen regime affect any saving.
       </p>
 
       <ul className="space-y-3">
@@ -51,6 +51,8 @@ export function OptimizationPanel({
               </p>
             )}
 
+            {suggestion.source_url && <a className="text-xs text-accent-700 underline" href={suggestion.source_url}
+              target="_blank" rel="noreferrer">Official reference</a>}
             {suggestion.gap != null && suggestion.gap > 0 && (
               <p className="tabular mt-2 text-xs text-ink-500">
                 Unused this year: {formatINR(suggestion.gap)}

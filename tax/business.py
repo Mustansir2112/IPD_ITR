@@ -1,13 +1,4 @@
-from tax.deductions import (
-    PRESUMPTIVE_44AD_MAX_TURNOVER,
-    PRESUMPTIVE_44AD_MAX_TURNOVER_DIGITAL,
-    PRESUMPTIVE_44AD_RATE_CASH,
-    PRESUMPTIVE_44AD_RATE_DIGITAL,
-    PRESUMPTIVE_44ADA_MAX_RECEIPTS,
-    PRESUMPTIVE_44ADA_MAX_RECEIPTS_DIGITAL,
-    PRESUMPTIVE_44ADA_RATE,
-    PRESUMPTIVE_CASH_PROPORTION_LIMIT,
-)
+from tax.policies import LEGACY, Policy
 
 # Section 44ADA specified professions (those listed under Section 44AA(1)).
 _44ADA_SPECIFIED_PROFESSIONS = {
@@ -28,14 +19,14 @@ _44AD_INELIGIBLE_TYPES = {
 } | _44ADA_SPECIFIED_PROFESSIONS
 
 
-def _mostly_digital(gross_receipts: float, cash_receipts) -> bool:
+def _mostly_digital(gross_receipts: float, cash_receipts, policy: Policy = LEGACY) -> bool:
     """True when cash is at most 5 percent of receipts, which is the condition
     for the higher turnover ceiling under both schemes. When the split is not
     known the answer is False: the higher limit is a concession that has to be
     demonstrated, and assuming it would grant eligibility that may not exist."""
     if cash_receipts is None or not gross_receipts:
         return False
-    return (cash_receipts / gross_receipts) <= PRESUMPTIVE_CASH_PROPORTION_LIMIT
+    return (cash_receipts / gross_receipts) <= policy.limits.cash_limit
 
 
 def _in_lakh(amount: float) -> str:
@@ -43,53 +34,57 @@ def _in_lakh(amount: float) -> str:
 
 
 def check_44ad_eligibility(
-    gross_receipts: float, business_type: str, cash_receipts=None
+    gross_receipts: float, business_type: str, cash_receipts=None, policy: Policy = LEGACY, resident: bool = True
 ) -> dict:
+    if not resident:
+        return {"eligible": False, "reason": "Only eligible residents can use this method."}
     if business_type in _44AD_INELIGIBLE_TYPES:
         return {"eligible": False, "reason": f"'{business_type}' is not eligible for Section 44AD"}
 
     limit = (
-        PRESUMPTIVE_44AD_MAX_TURNOVER_DIGITAL
-        if _mostly_digital(gross_receipts, cash_receipts)
-        else PRESUMPTIVE_44AD_MAX_TURNOVER
+        policy.limits.business_digital
+        if _mostly_digital(gross_receipts, cash_receipts, policy)
+        else policy.limits.business
     )
     if (gross_receipts or 0.0) > limit:
         return {
             "eligible": False,
             "reason": f"Turnover exceeds the {_in_lakh(limit)} limit for Section 44AD"
-                      + ("" if limit == PRESUMPTIVE_44AD_MAX_TURNOVER_DIGITAL else
+                      + ("" if limit == policy.limits.business_digital else
                          " (the higher limit needs cash receipts of 5% or less)"),
         }
     return {"eligible": True, "reason": None}
 
 
 def check_44ada_eligibility(
-    gross_receipts: float, business_type: str, cash_receipts=None
+    gross_receipts: float, business_type: str, cash_receipts=None, policy: Policy = LEGACY, resident: bool = True
 ) -> dict:
+    if not resident:
+        return {"eligible": False, "reason": "Only eligible residents can use this method."}
     if business_type not in _44ADA_SPECIFIED_PROFESSIONS:
         return {"eligible": False, "reason": f"'{business_type}' is not a specified profession under Section 44ADA"}
 
     limit = (
-        PRESUMPTIVE_44ADA_MAX_RECEIPTS_DIGITAL
-        if _mostly_digital(gross_receipts, cash_receipts)
-        else PRESUMPTIVE_44ADA_MAX_RECEIPTS
+        policy.limits.profession_digital
+        if _mostly_digital(gross_receipts, cash_receipts, policy)
+        else policy.limits.profession
     )
     if (gross_receipts or 0.0) > limit:
         return {
             "eligible": False,
             "reason": f"Gross receipts exceed the {_in_lakh(limit)} limit for Section 44ADA"
-                      + ("" if limit == PRESUMPTIVE_44ADA_MAX_RECEIPTS_DIGITAL else
+                      + ("" if limit == policy.limits.profession_digital else
                          " (the higher limit needs cash receipts of 5% or less)"),
         }
     return {"eligible": True, "reason": None}
 
 
-def compute_presumptive_income_44ad(digital_receipts: float, cash_receipts: float) -> float:
-    return (digital_receipts or 0.0) * PRESUMPTIVE_44AD_RATE_DIGITAL + (cash_receipts or 0.0) * PRESUMPTIVE_44AD_RATE_CASH
+def compute_presumptive_income_44ad(digital_receipts: float, cash_receipts: float, policy: Policy = LEGACY) -> float:
+    return (digital_receipts or 0.0) * policy.limits.digital_rate + (cash_receipts or 0.0) * policy.limits.cash_rate
 
 
-def compute_presumptive_income_44ada(gross_receipts: float) -> float:
-    return (gross_receipts or 0.0) * PRESUMPTIVE_44ADA_RATE
+def compute_presumptive_income_44ada(gross_receipts: float, policy: Policy = LEGACY) -> float:
+    return (gross_receipts or 0.0) * policy.limits.profession_rate
 
 
 def compute_business_tax_old_regime(
@@ -99,6 +94,7 @@ def compute_business_tax_old_regime(
     advance_tax: float = 0.0,
     capital_gains: dict | None = None,
     age_bracket: str | None = None,
+    policy: Policy = LEGACY, resident: bool = True,
 ) -> dict:
     """Business income under the old regime.
 
@@ -116,7 +112,7 @@ def compute_business_tax_old_regime(
     from tax.regimes import compute_old_regime
 
     return compute_old_regime(
-        gross_salary=0.0,
+        policy=policy, resident=resident, gross_salary=0.0,
         basic_salary=0.0,
         hra_received=0.0,
         rent_paid_monthly=0.0,
@@ -125,7 +121,7 @@ def compute_business_tax_old_regime(
         deductions=deductions,
         tds_paid=tds_paid,
         advance_tax=advance_tax,
-        other_income=max(0.0, business_income or 0.0),
+        other_income=business_income,
         capital_gains=capital_gains,
         age_bracket=age_bracket,
     )
@@ -137,16 +133,17 @@ def compute_business_tax_new_regime(
     advance_tax: float = 0.0,
     capital_gains: dict | None = None,
     age_bracket: str | None = None,
+    policy: Policy = LEGACY, resident: bool = True,
 ) -> dict:
     """Business income under section 115BAC. No Chapter VI-A at all."""
     from tax.regimes import compute_new_regime
 
     return compute_new_regime(
-        gross_salary=0.0,
+        policy=policy, resident=resident, gross_salary=0.0,
         professional_tax=0.0,
         tds_paid=tds_paid,
         advance_tax=advance_tax,
-        other_income=max(0.0, business_income or 0.0),
+        other_income=business_income,
         capital_gains=capital_gains,
         age_bracket=age_bracket,
     )

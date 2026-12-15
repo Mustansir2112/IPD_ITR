@@ -1,15 +1,22 @@
+from tax.policies import for_state
 from langgraph.types import interrupt
 
 from graph.state import ITRState
 from tax.forms import candidate_form
 
 SUMMARY_KEYS = (
+    "gross_salary",
+    "standard_deduction",
+    "professional_tax",
+    "hra_exemption",
+    "salary_income",
     "gross_total_income",
     "total_deductions",
     "taxable_income",
     "total_income_including_gains",
     "tax_on_income",
-    "rebate_87a",
+    "rebate_87a", "rebate", "rebate_relief", "surcharge_relief", "capital_gains_tax",
+    "surcharge", "total_paid", "lta_exemption", "total_gross_income",
     "cess",
     "total_tax_liability",
     "tds_already_paid",
@@ -45,10 +52,13 @@ def human_decision(state: ITRState) -> dict:
         f"Old-regime liability is Rs {old_tax:,.0f}. New-regime liability is Rs {new_tax:,.0f}. "
         f"The difference is Rs {saving:,.0f}."
     )
+    policy = for_state(state)
+    reason += (f" The {recommended} regime has the lower liability after deductions, rebate and cess."
+               if saving else " Liabilities tie. The default new regime is shown.")
     review = (state.get("deduction_profile") or {}).get("donation_review")
     if review:
         allowed = old_regime["chapter_via"]["donations_80g"]
-        reason += (f" Section 80G deduction under the old regime is Rs {allowed:,.2f}."
+        reason += (f" Section {policy.sections['donations']} deduction under the old regime is Rs {allowed:,.2f}."
                    " The new regime excludes this deduction.")
 
     audit.append(
@@ -57,7 +67,7 @@ def human_decision(state: ITRState) -> dict:
     )
 
     decision = interrupt({
-        "type": "regime_selection",
+        "type": "regime_selection", "policy": policy.metadata(),
         "recommended_regime": recommended,
         "recommendation_reason": reason,
         "estimated_saving": saving,

@@ -227,7 +227,7 @@ async def test_session_isolation_queueing_and_team_workflow(team_app, monkeypatc
 
         sample_bytes = (SAMPLES / "salaried_form16.pdf").read_bytes()
         start = await alice.post(
-            "/api/sessions/start",
+            "/api/sessions/start", data={"tax_period": "FY2024-25"},
             files=[("files", ("salaried_form16.pdf", sample_bytes, "application/pdf"))],
         )
         assert start.status_code == 200, start.text

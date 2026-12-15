@@ -24,7 +24,7 @@ from tax.business import (
 
 
 def business_state(**overrides) -> ITRState:
-    state = make_initial_state("scenario-business", [])
+    state = make_initial_state("scenario-business", [], "FY2024-25")
     state["taxpayer_type"] = "business"
     state["deduction_profile"] = {}
     state["form26as"] = {"total_tds_salary": 0}

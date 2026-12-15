@@ -24,10 +24,30 @@ function RegimeCard({
   // The liability is the number the taxpayer is actually choosing between, so
   // it is pulled out of the list and shown at display size. The supporting
   // figures explain how it was reached and stay secondary.
-  const rows: [string, number | undefined][] = [
+  const rows: [string, number | undefined][] = [];
+  if (summary.gross_salary) {
+    rows.push(
+      ["Gross salary", summary.gross_salary],
+      ["HRA exemption", summary.hra_exemption],
+      ["LTA exemption", summary.lta_exemption],
+      ["Standard deduction", summary.standard_deduction],
+      ["Professional tax deducted", summary.professional_tax],
+      ["Income from salary", summary.salary_income],
+    );
+  }
+  rows.push(
+    ["Gross total income", summary.total_gross_income],
+    ["Further deductions", summary.total_deductions],
     ["Taxable income", summary.total_income_including_gains ?? summary.taxable_income],
-    ["Total deductions", summary.total_deductions],
-  ];
+    ["Slab tax", summary.tax_on_income],
+    ["Special-rate tax", summary.capital_gains_tax],
+    ["Rebate", summary.rebate ?? summary.rebate_87a],
+    ["Rebate relief", summary.rebate_relief],
+    ["Net surcharge", summary.surcharge],
+    ["Cess", summary.cess],
+    ["Credits", summary.total_paid],
+    [(summary.net_payable_or_refund ?? 0) < 0 ? "Refund" : "Balance due", Math.abs(summary.net_payable_or_refund ?? 0)],
+  );
 
   return (
     <div
@@ -54,7 +74,7 @@ function RegimeCard({
       </p>
 
       <dl className="mt-4 space-y-1.5 border-t border-ink-100 pt-3.5">
-        {rows.map(([label, value]) => (
+        {rows.filter(([,value]) => value != null).map(([label, value]) => (
           <div key={label} className="flex items-baseline justify-between gap-3">
             <dt className="text-xs text-ink-500">{label}</dt>
             <dd className="tabular text-sm font-medium text-ink-800">

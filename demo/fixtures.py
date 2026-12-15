@@ -11,6 +11,9 @@ def sample_digests():
     names = ("salaried_form16.pdf", "salaried_form26as.pdf", "correction_form16.pdf",
              "business_profit_loss.pdf", "business_bank_statement.pdf", "professional_profit_loss.pdf",
              "dated_equity_gains.pdf", "mismatch_form26as.pdf")
+    names += tuple(f"business_{kind}_{year}.pdf" for kind in ("profit_loss", "bank_statement")
+                   for year in (2024, 2025, 2026))
+    names += tuple(f"{kind}_{year}.pdf" for kind in ("salary", "credits") for year in (2024, 2025, 2026))
     return {sha256((SAMPLES / name).read_bytes()).digest() for name in names}
 
 
@@ -29,6 +32,10 @@ def extracted_fields(text: str, template: Path) -> dict:
         "capital_gains": {"equity_stcg_from_23jul": 100000},
         "bank_statement": {"total_credits": 7200000},
     }
+    if template.stem in ("form130_salary", "form168", "form130_tds", "gains_annual") or "Gross salary:" in text or "TDS on salary:" in text and "Taxpayer PAN:" in text:
+        from ocr.documents import labelled_fields
+        import json
+        return labelled_fields(text, json.loads(template.read_text(encoding="utf8")))[0]
     data = fields[template.stem]
     if template.stem == "form26as" and "CREDIT MISMATCH EXAMPLE" in text:
         data["total_tds_salary"] = 100000

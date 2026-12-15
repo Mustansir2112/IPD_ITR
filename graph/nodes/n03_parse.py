@@ -1,3 +1,9 @@
+import json
+import re
+from tax.money import optional_amount
+from tax.policies import for_state
+from tax.capital_gains import check_gains, normalise_capital_gains, verify_holding_dates
+from ocr.documents import combine_employers, evidence, labelled_fields, verify_period
 from pathlib import Path
 
 from config import settings
@@ -11,6 +17,7 @@ TEMPLATE_DIR = Path(__file__).parent.parent.parent / "ocr" / "nuextract_template
 # confidence scorer, state field it populates). Business documents are absent
 # on purpose -- nb02_parse_financials handles those on the business track.
 DOC_ROUTING = {
+    "non_salary_tds": ("non_salary_tds.json", "non_salary_tds", "non_salary_certificate"),
     "form16_parta":            ("form16a.json",       "form16a",        "form16_parta"),
     "form16_partb":            ("form16b.json",       "form16b",        "form16_partb"),
     "form26as":                ("form26as.json",      "form26as",       "form26as"),
@@ -59,10 +66,21 @@ def parse_documents(state: ITRState) -> dict:
     extraction_confidence: dict = dict(state.get("extraction_confidence") or {})
     low_confidence_fields = list(state.get("low_confidence_fields") or [])
 
+    policy = for_state(state)
+    provenance: list[dict] = []
+
+    def blocked(reason):
+        return {"current_phase": "validation_blocked", "evidence": provenance,
+                "validation_flags": flags + [{"field": "documents", "severity": "error", "issue": reason}]}
+
     for doc in state.get("raw_documents") or []:
         label = doc.get("classified_as") or "unknown"
         text = doc.get("raw_text") or ""
 
+        if label in ("supporting_proof", "balance_sheet", "tax_audit_report"):
+            return blocked("This supporting document needs manual income and credit reconciliation.")
+        if re.search(r"\b(?:capital loss|brought forward loss|carry.forward loss|virtual digital asset|lottery winnings)\b", text, re.I):
+            return blocked("Loss set-off or unsupported special income requires manual review.")
         routings = []
         if label in DOC_ROUTING:
             routings.append(DOC_ROUTING[label])
@@ -90,23 +108,60 @@ def parse_documents(state: ITRState) -> dict:
             continue
 
         for template_file, doc_type, state_field in routings:
-            raw = extract(text, TEMPLATE_DIR / template_file)
-            if not raw:
-                flags.append({"field": state_field, "severity": "error",
-                              "issue": "Field extraction failed for a recognized document."})
-                errors.append(f"Field extraction returned nothing for {doc.get('filename')}.")
-                audit.append(
-                    f"n03_parse: {doc.get('filename')} -> {doc_type} extraction returned no fields"
-                )
-                continue
-
+            actual = template_file
+            if not policy.assessment:
+                actual = {"form16b": "form130_salary.json", "form16a": "form130_tds.json",
+                          "form26as": "form168.json"}.get(doc_type, actual)
+            if doc_type == "capital_gains" and not policy.split_gains:
+                actual = "gains_annual.json"
+            template = TEMPLATE_DIR / actual
+            schema = json.loads(template.read_text(encoding="utf-8"))
+            try:
+                native, labels = labelled_fields(text, schema)
+                raw = extract(text, template)
+                if not raw and not native:
+                    return blocked("Extraction failed. Supply a readable, itemised statement.")
+                raw = dict(raw or {})
+                for name, value in native.items():
+                    previous = raw.get(name)
+                    if previous not in (None, "", value) and schema[name].startswith("number"):
+                        if optional_amount(previous) != value:
+                            raise ValueError(f"Extracted {name} conflicts with the printed amount.")
+                    raw[name] = value
+                verify_period(text, policy, raw)
+                for key, desc in schema.items():
+                    if desc.startswith("number") and raw.get(key) is not None:
+                        amount = optional_amount(raw[key])
+                        if amount is not None and amount < 0:
+                            raise ValueError("Negative values or loss set-off require manual review.")
+                        raw[key] = amount
+                if raw.get("net_taxable_salary") and not raw.get("gross_salary"):
+                    raise ValueError("Supply gross salary before deductions. Adjusted salary alone is insufficient.")
+                if raw.get("lta_exemption") and raw["lta_exemption"] > (raw.get("lta_received") or 0):
+                    raise ValueError("Confirm the documented leave-travel exemption and allowance.")
+                if raw.get("previous_employer_salary") or raw.get("other_exemptions"):
+                    raise ValueError("Previous-employer salary or other exemptions need manual reconciliation.")
+                if doc_type == "capital_gains":
+                    verify_holding_dates(raw, policy)
+                    gains = normalise_capital_gains(raw)
+                    check_gains(gains, policy, state.get("resident", True))
+                    if not any(v for k, v in gains.items() if "_ltcg" in k or "_stcg" in k) or gains.get("unsupported_gain"):
+                        raise ValueError("Unclassified capital gains require manual review.")
+                    if not policy.split_gains and (gains.get("equity_stcg") or gains.get("equity_ltcg")) and not gains.get("stt_paid"):
+                        raise ValueError("Confirm holding period and STT eligibility for the equity statement.")
+            except ValueError as exc:
+                return blocked(str(exc))
             scored = score_extraction(raw, doc_type)
             confidence = scored["extraction_confidence"]
 
+            provenance.extend(evidence(doc, raw, labels, policy, confidence))
             if state_field in parsed_fields:
-                flags.append({"field": state_field, "severity": "error",
-                              "issue": "Multiple records of the same type require manual reconciliation."})
-                continue
+                if state_field != "form16_partb":
+                    return blocked("Duplicate or overlapping statements require manual reconciliation.")
+                try:
+                    scored = combine_employers(parsed_fields[state_field], scored)
+                except ValueError as exc:
+                    return blocked(str(exc))
             parsed_fields[state_field] = scored
             extraction_confidence[doc_type] = confidence
 
@@ -132,7 +187,29 @@ def parse_documents(state: ITRState) -> dict:
             for issue in scored.get("plausibility_issues") or []:
                 audit.append(f"n03_parse: {doc_type} plausibility check -- {issue}")
 
+    salary = parsed_fields.get("form16_partb") or {}
+    certificate_salary = parsed_fields.get("salary_certificate") or {}
+    if salary.get("gross_salary") and certificate_salary.get("gross_annual_income"):
+        if salary["gross_salary"] != certificate_salary["gross_annual_income"]:
+            return blocked("Annual gross salary differs across documents. Reconcile the employer records.")
+    if salary.get("employers") and parsed_fields.get("form16_parta"):
+        return blocked("Separate TDS pages for multiple employers need manual reconciliation.")
+    if salary.get("other_deductions"):
+        return blocked("Unclassified employer deductions require manual review.")
+    certificate = parsed_fields.get("non_salary_certificate")
+    if certificate:
+        annual = parsed_fields.get("form26as") or {}
+        if not certificate.get("pan") or certificate.get("pan") != annual.get("pan"):
+            return blocked("Non-salary withholding needs a matching annual statement and PAN.")
+        if not certificate.get("total_tds_non_salary") or (
+            certificate["total_tds_non_salary"] != annual.get("total_tds_non_salary")
+            or not annual.get("interest_income_reported")
+            or certificate.get("amount_paid") != annual.get("interest_income_reported")
+            or str(certificate.get("income_nature") or "").strip().lower() != "interest"
+        ):
+            return blocked("Reconcile the non-salary TDS certificate with the annual statement and income head.")
     result = {
+        "evidence": provenance,
         "extraction_confidence": extraction_confidence,
         "low_confidence_fields": low_confidence_fields,
         "validation_flags": flags,

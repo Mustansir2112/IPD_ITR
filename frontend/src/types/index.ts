@@ -16,8 +16,31 @@ export type SessionStatus =
 
 export type InterruptType = InterruptData["type"];
 
-export interface TaxBreakdown {
-  chapter_via?: { donations_80g?: number };
+export interface TaxPolicy {
+  tax_period: string;
+  period_label: string;
+  policy_id: string;
+  legislation: string;
+  sections: Record<string, string>;
+  assessment_year?: string | null;
+  sources: string[];
+}
+
+export interface TaxBreakdown extends Partial<TaxPolicy> {
+  rebate?: number;
+  rebate_relief?: number;
+  total_paid?: number;
+  tcs?: number;
+  advance_only?: number;
+  self_assessment_tax?: number;
+  employer_nps?: number;
+  lta_exemption?: number;
+  special_rate_income?: number;
+  slab_gains?: number;
+  total_gross_income?: number;
+  capital_gains_breakdown?: {total_gains: number; equity_stcg_tax: number; equity_ltcg_tax: number;
+    property_ltcg_tax: number; debt_ltcg_tax: number; basic_exemption_used: number};
+  chapter_via?: Partial<Record<"donations_80g" | "employee_nps" | "investments" | "health_insurance_self" | "health_insurance_parents" | "nps_additional" | "education_loan_interest" | "interest_deduction" | "home_loan_interest", number>>;
   gross_salary: number;
   business_income: number | null;
   other_income: number;
@@ -34,6 +57,10 @@ export interface TaxBreakdown {
   advance_tax_paid: number;
   capital_gains_tax?: number;
   standard_deduction?: number;
+  hra_exemption?: number;
+  professional_tax?: number;
+  salary_income?: number;
+  slab_breakdown?: { amount: number; rate: number; tax: number }[];
   surcharge?: number;
   surcharge_rate?: number;
   surcharge_before_relief?: number;
@@ -43,6 +70,7 @@ export interface TaxBreakdown {
 }
 
 export interface OptimizationSuggestion {
+  source_url?: string;
   section: string;
   description?: string;
   gap?: number;
@@ -65,6 +93,7 @@ export interface DiscoveryInterrupt {
 }
 
 export interface RegimeInterrupt {
+  policy?: TaxPolicy;
   type: "regime_selection";
   recommended_regime: Regime;
   recommendation_reason: string;
@@ -93,12 +122,21 @@ export interface PresumptiveInterrupt {
 }
 
 export interface DonationInterrupt {
+  section?: string;
   type: "donation_review";
   reported_amount: number;
   cash_limit: number;
 }
 
+export interface ClaimReview {
+  type: "claim_review";
+  items: {label: string; amount: string | number}[];
+  housing: boolean;
+  policy: string;
+}
+
 export type InterruptData =
+  | ClaimReview
   | DonationInterrupt
   | DiscoveryInterrupt
   | RegimeInterrupt
@@ -124,6 +162,7 @@ export interface StartSessionResponse {
 }
 
 export interface ResultsResponse {
+  policy?: TaxPolicy;
   can_review_donation?: boolean;
   status: SessionStatus;
   session_id: string;

@@ -3,7 +3,8 @@ from pathlib import Path
 from hashlib import sha256
 import re
 
-from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
+from tax.policies import DEFAULT
+from fastapi import Form, Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 import httpx
 
@@ -69,15 +70,19 @@ def create_app(local_host, codes, origin=None):
         await ready()
         return {"status": "ok", "ollama": True, "groq": False, "gemini": False}
 
+    server.get("/api/policies")(routes.policies)
+
     @server.post("/api/sessions/start")
-    async def start(request: Request, files: list[UploadFile] = File(...)):
+    async def start(request: Request, files: list[UploadFile] = File(...),
+                    tax_period: str = Form(DEFAULT), resident: bool = Form(True),
+                    age_group: str = Form("below_60"), government_employer: bool = Form(False)):
         if not 1 <= len(files) <= 3:
             raise HTTPException(400, "Use one to three supplied PDFs for a team case.")
         for upload in files:
             if sha256(await upload.read()).digest() not in allowed:
                 raise HTTPException(400, "Team testing accepts only the supplied synthetic PDFs.")
             await upload.seek(0)
-        result = await routes.start_session(files)
+        result = await routes.start_session(files, tax_period, resident, age_group, government_employer)
         access.owners[result.session_id] = request.state.slot
         return result
 

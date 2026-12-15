@@ -26,6 +26,13 @@ for (const scenario of ["Salaried example", "Business example", "Extraction revi
     const expectedBalance = scenario === "Salaried example" ? "₹20,000" :
       scenario === "Extraction review" ? "₹65,800" : "₹0";
     await expect(page.getByText(expectedBalance, { exact: true }).first()).toBeVisible();
+    if (scenario === "Salaried example") {
+      await expect(page.getByText("Standard deduction (Section 16)", { exact: true })).toBeVisible();
+      await expect(page.getByText("(₹75,000)", { exact: true })).toBeVisible();
+      await page.getByText("Show slab calculation for AY 2025–26").click();
+      await expect(page.getByText("₹2,25,000 at 20%")).toBeVisible();
+      await expect(page.getByText("₹45,000", { exact: true }).first()).toBeVisible();
+    }
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: /Computation JSON/ }).click();
     expect((await download).suggestedFilename()).toMatch(/\.json$/);
@@ -81,6 +88,7 @@ test("a saved 80G block offers correction and exclusion", async ({ page }) => {
 
 test("mismatched documents block both draft downloads", async ({ page }) => {
   await page.goto("/");
+  await page.getByLabel("Tax period").selectOption("FY2024-25");
   await page.locator('input[type="file"]').setInputFiles([
     "public/samples/salaried_form16.pdf", "public/samples/business_profit_loss.pdf",
   ]);
@@ -94,4 +102,56 @@ test("mismatched documents block both draft downloads", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Computation JSON|Summary PDF/ })).toHaveCount(0);
   await expect(page.getByText("Deduction planning estimates")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Start a new session" })).toBeVisible();
+});
+
+for (const [key, liability, balance] of [
+  ["FY2024-25", 130000, 20000], ["FY2025-26", 97500, -12500], ["TY2026-27", 97500, -12500],
+] as const) {
+  test(key + " salary, TDS and both downloads", async ({ page }) => {
+    await page.goto("/");
+    const period = page.getByLabel("Tax period");
+    await expect(period).toHaveValue("TY2026-27");
+    await period.selectOption(key);
+    const year = key.slice(2, 6);
+    await page.locator('input[type=file]').setInputFiles([
+      "public/samples/salary_" + year + ".pdf", "public/samples/credits_" + year + ".pdf",
+    ]);
+    await page.getByRole("button", { name: "Start preparing return" }).click();
+    await page.getByRole("textbox", { name: /Your answer/ }).fill("0");
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await page.getByRole("button", { name: "Confirm New Regime", exact: true }).click();
+    await expect(page.getByText(balance > 0 ? "₹20,000" : "₹12,500", { exact: true }).first()).toBeVisible();
+    await page.getByText(/Show slab calculation/).click();
+    await expect(page.getByText(balance > 0 ? "₹2,25,000 at 20%" : "₹2,25,000 at 15%")).toBeVisible();
+    for (const title of ["Computation JSON", "Summary PDF"]) {
+      const event = page.waitForEvent("download");
+      await page.getByRole("button", { name: new RegExp(title) }).click();
+      const download = await event;
+      const stream = await download.createReadStream();
+      const chunks = [];
+      for await (const chunk of stream) chunks.push(chunk);
+      const bytes = Buffer.concat(chunks);
+      if (title.endsWith("PDF")) {
+        expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+      } else {
+        const draft = JSON.parse(bytes.toString());
+        expect(draft.TaxPolicy.tax_period).toBe(key);
+        expect(draft.TaxComputation.TotalTaxLiability).toBe(liability);
+        expect(draft.Comparison.new_regime.net_payable_or_refund).toBe(balance);
+        expect(draft.Comparison.old_regime.total_tax_liability).toBe(209851.2);
+      }
+    }
+    await page.reload();
+    await expect(page.getByText(balance > 0 ? "₹20,000" : "₹12,500", { exact: true }).first()).toBeVisible();
+  });
+}
+
+test("mixed income periods block before the interview", async ({page}) => {
+  await page.goto("/");
+  await expect(page.getByLabel("Tax period")).toHaveValue("TY2026-27");
+  await page.locator("input[type=file]").setInputFiles(["public/samples/salary_2026.pdf","public/samples/credits_2025.pdf"]);
+  await page.getByRole("button", {name:"Start preparing return"}).click();
+  await expect(page.getByText(/conflicts with TY 2026-27/)).toBeVisible();
+  await expect(page.getByRole("button",{name:/Computation JSON|Summary PDF/})).toHaveCount(0);
 });

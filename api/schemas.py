@@ -26,7 +26,7 @@ PHASE_TO_PERCENT: dict[str, int] = {
 SessionStatus = Literal["processing", "waiting_for_input", "complete", "blocked", "error"]
 
 InterruptType = Literal[
-    "donation_review",
+    "claim_review", "donation_review",
     "deduction_discovery",
     "regime_selection",
     "confidence_confirmation",
@@ -70,6 +70,9 @@ class ValidationFlag(BaseModel):
 
 
 class ResultsResponse(BaseModel):
+    policy: dict
+    evidence: list[dict] = Field(default_factory=list)
+    rule_sources: list[dict] = Field(default_factory=list)
     can_review_donation: bool = False
     session_id: str
     final_outputs_ready: bool

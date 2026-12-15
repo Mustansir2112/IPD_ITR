@@ -24,6 +24,8 @@ def _extract_native(path: Path) -> str:
     parts = []
     with pdfplumber.open(str(path)) as pdf:
         for page in pdf.pages:
+            if page.page_number > 1:
+                parts.append("\f")
             text = page.extract_text() or ""
             if text:
                 parts.append(text)
@@ -47,6 +49,8 @@ def _extract_ocr(path: Path) -> str:
     doc = fitz.open(str(path))
     try:
         for page in doc:
+            if page.number:
+                parts.append("\f")
             pix = page.get_pixmap(dpi=settings.OCR_DPI, colorspace=fitz.csGRAY)
             img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width)
             for line in reader.readtext(img, detail=0, paragraph=True):

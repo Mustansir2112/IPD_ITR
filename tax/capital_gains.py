@@ -29,7 +29,10 @@ who sold listed equity in, say, May 2024 that over-charged them by a third on
 short-term gains -- 20% where 15% was due.
 """
 
+from calendar import monthrange
 from datetime import date
+from tax.money import optional_amount
+from tax.policies import LEGACY, Policy
 
 # The date the amended rates take effect. Transfers ON this date use the new
 # rates; the day before uses the old ones.
@@ -113,9 +116,10 @@ def date_is_before_change(transfer_date) -> bool:
 # are amounts. Coercing them with a numeric helper turned a date into 0.0 and
 # a confidence score into a capital gain.
 _NON_AMOUNT_KEYS = {
+    "financial_year", "assessment_year", "tax_year",
     "extraction_confidence", "field_flags", "plausibility_issues",
     "property_acquisition_date", "property_sale_date",
-    "property_acquired_before_23jul",
+    "property_acquired_before_23jul", "equity_acquisition_date", "equity_sale_date",
 }
 
 
@@ -129,14 +133,14 @@ def normalise_capital_gains(raw: dict) -> dict:
     """
     raw = raw or {}
     cleaned = {
-        key: _num(value)
+        key: optional_amount(value) or 0.
         for key, value in raw.items()
-        if key not in _NON_AMOUNT_KEYS
+        if key not in _NON_AMOUNT_KEYS and value not in (None, "")
     }
 
     acquisition = raw.get("property_acquisition_date")
     if acquisition:
-        cleaned["property_acquired_before_23jul"] = date_is_before_change(acquisition)
+        cleaned["property_acquired_before_23jul"] = date.fromisoformat(str(acquisition)) < REGIME_CHANGE_DATE
     elif "property_acquired_before_23jul" in raw:
         cleaned["property_acquired_before_23jul"] = bool(
             raw["property_acquired_before_23jul"]
@@ -149,6 +153,7 @@ def compute_total_capital_gains_tax(
     capital_gains: dict,
     basic_exemption_available: float = 0.0,
     resident_individual: bool = True,
+    policy: Policy = LEGACY,
 ) -> dict:
     """Tax on capital gains, and the gains themselves for the surcharge base.
 
@@ -159,6 +164,7 @@ def compute_total_capital_gains_tax(
     lives next to the rates it depends on.
     """
     gains = capital_gains or {}
+    check_gains(gains, policy, resident_individual)
 
     stcg_before, stcg_from = _split(gains, "equity_stcg")
     ltcg_before, ltcg_from = _split(gains, "equity_ltcg")
@@ -171,7 +177,7 @@ def compute_total_capital_gains_tax(
     acquired_before_change = bool(gains.get("property_acquired_before_23jul", True))
 
     # Section 112A: one annual threshold, spent on the 12.5% gains first.
-    exemption_left = float(EQUITY_LTCG_EXEMPTION)
+    exemption_left = float(policy.equity_exemption)
     used_from = min(ltcg_from, exemption_left)
     exemption_left -= used_from
     used_before = min(ltcg_before, exemption_left)
@@ -192,14 +198,14 @@ def compute_total_capital_gains_tax(
         "debt_ltcg_from": debt_ltcg_from,
     }
     rates: dict[str, float] = {
-        "equity_stcg_from": EQUITY_STCG_RATE_FROM,
+        "equity_stcg_from": policy.short_rate,
         "property_before": OTHER_LTCG_RATE_BEFORE,
         "equity_stcg_before": EQUITY_STCG_RATE_BEFORE,
-        "equity_ltcg_from": EQUITY_LTCG_RATE_FROM,
-        "property_from": OTHER_LTCG_RATE_FROM,
+        "equity_ltcg_from": policy.long_rate,
+        "property_from": policy.long_rate,
         "equity_ltcg_before": EQUITY_LTCG_RATE_BEFORE,
         "debt_ltcg_before": OTHER_LTCG_RATE_BEFORE,
-        "debt_ltcg_from": OTHER_LTCG_RATE_FROM,
+        "debt_ltcg_from": policy.long_rate,
     }
 
     remaining_exemption = max(0.0, basic_exemption_available) if resident_individual else 0.0
@@ -214,21 +220,21 @@ def compute_total_capital_gains_tax(
 
     equity_stcg_tax = (
         amounts["equity_stcg_before"] * EQUITY_STCG_RATE_BEFORE
-        + amounts["equity_stcg_from"] * EQUITY_STCG_RATE_FROM
+        + amounts["equity_stcg_from"] * policy.short_rate
     )
     equity_ltcg_tax = (
         amounts["equity_ltcg_before"] * EQUITY_LTCG_RATE_BEFORE
-        + amounts["equity_ltcg_from"] * EQUITY_LTCG_RATE_FROM
+        + amounts["equity_ltcg_from"] * policy.long_rate
     )
 
     property_from_amount = amounts["property_from"]
-    property_from_tax = property_from_amount * OTHER_LTCG_RATE_FROM
+    property_from_tax = property_from_amount * policy.long_rate
     indexation_used = False
-    if prop_from_indexed > 0 and acquired_before_change and resident_individual:
+    if gains.get("property_ltcg_from_23jul_indexed") is not None and acquired_before_change and resident_individual:
         # Second proviso to section 112(1): compute both ways and ignore the
         # excess. Only a resident individual or HUF may do this, and only for
         # land or buildings acquired before 23 July 2024.
-        indexed_tax = prop_from_indexed * OTHER_LTCG_RATE_INDEXED
+        indexed_tax = max(0., prop_from_indexed - (prop_from - property_from_amount)) * policy.indexed_rate
         if indexed_tax < property_from_tax:
             property_from_tax = indexed_tax
             indexation_used = True
@@ -238,7 +244,7 @@ def compute_total_capital_gains_tax(
     )
     debt_ltcg_tax = (
         amounts["debt_ltcg_before"] * OTHER_LTCG_RATE_BEFORE
-        + amounts["debt_ltcg_from"] * OTHER_LTCG_RATE_FROM
+        + amounts["debt_ltcg_from"] * policy.long_rate
     )
 
     # Section 112A(2) limits the amount subject to the special rate.
@@ -259,7 +265,9 @@ def compute_total_capital_gains_tax(
         "basic_exemption_used": exemption_used,
         "section_112a_exemption_used": used_before + used_from,
         "indexation_option_used": indexation_used,
-        "dates_assumed": _dates_were_assumed(gains),
+        "taxable_by_category": amounts,
+        "rates": rates,
+        "dates_assumed": policy.split_gains and _dates_were_assumed(gains),
     }
 
 
@@ -286,3 +294,45 @@ def compute_equity_ltcg_tax(ltcg_amount: float) -> float:
 
 def compute_property_ltcg_tax(ltcg_amount: float) -> float:
     return max(0.0, _num(ltcg_amount)) * OTHER_LTCG_RATE_FROM
+
+
+def check_gains(gains: dict, policy: Policy, resident: bool) -> None:
+    """Only classified positive amounts. Never infer a loss set-off or holding period."""
+    for key, value in gains.items():
+        if key in _NON_AMOUNT_KEYS or value is None:
+            continue
+        if _num(value) < 0 or ("loss" in key and _num(value)):
+            raise ValueError("Capital losses and carry-forward require manual review.")
+        if not policy.split_gains and key.endswith("_before_23jul") and _num(value):
+            raise ValueError("Pre-23 July 2024 transfers belong to a different period.")
+    if policy.split_gains:
+        return
+    if _num(gains.get("unsupported_gain")):
+        raise ValueError("Unclassified gains need manual review.")
+    if _num(gains.get("debt_ltcg")) or _num(gains.get("debt_ltcg_from_23jul")):
+        raise ValueError("Debt fund classification and holding period require manual review.")
+    if _split(gains, "property_ltcg")[1] and resident:
+        if "property_acquired_before_23jul" not in gains:
+            raise ValueError("Provide the property acquisition date for indexation review.")
+        if gains["property_acquired_before_23jul"] and gains.get("property_ltcg_from_23jul_indexed") is None:
+            raise ValueError("Provide the indexed comparison for pre-transition property.")
+
+
+def verify_holding_dates(raw: dict, policy: Policy) -> None:
+    """Check a single identified transfer. Aggregates require broker classification."""
+    for kind, months in zip(("equity", "property"), policy.qualifying_gains_months):
+        sale = raw.get(kind + "_sale_date")
+        if not sale:
+            continue
+        sold = date.fromisoformat(str(sale))
+        if not date(policy.start, 4, 1) <= sold < date(policy.start + 1, 4, 1):
+            raise ValueError("Transfer date is outside the selected period.")
+        acquisition = raw.get(kind + "_acquisition_date")
+        if not acquisition:
+            raise ValueError("Check the acquisition date and holding period.")
+        acquired = date.fromisoformat(str(acquisition))
+        year = acquired.year + months // 12
+        anniversary = date(year, acquired.month, min(acquired.day, monthrange(year, acquired.month)[1]))
+        opposite = "_ltcg" if sold <= anniversary else "_stcg"
+        if sold < acquired or any(_split(raw, kind + opposite)):
+            raise ValueError("Transfer dates conflict with the reported holding period.")

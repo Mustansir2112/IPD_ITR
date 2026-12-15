@@ -24,7 +24,7 @@ the second Sunday."""
 
 
 def business_state(**overrides) -> ITRState:
-    state = make_initial_state("test", [])
+    state = make_initial_state("test", [], "FY2024-25")
     state["taxpayer_type"] = "business"
     state["deduction_profile"] = {}
     state["form26as"] = {"total_tds_salary": 0}

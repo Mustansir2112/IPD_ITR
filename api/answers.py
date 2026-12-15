@@ -1,3 +1,4 @@
+from graph.nodes.review_claims import validate_claims
 """Validate the answer against the question from the current checkpoint."""
 from graph.nodes.review_extraction import validate_corrections
 from tax.donations import validate_donation
@@ -5,6 +6,8 @@ from tax.donations import validate_donation
 
 def validate_answer(pending: dict, value):
     kind = pending["type"]
+    if kind == "claim_review":
+        return validate_claims(pending, value)
     if kind == "donation_review":
         return validate_donation(value)
     if kind == "confidence_confirmation":

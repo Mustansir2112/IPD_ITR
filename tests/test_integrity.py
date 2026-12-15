@@ -13,9 +13,60 @@ from tax.money import optional_amount
 
 
 def taxpayer(**fields) -> ITRState:
-    state = make_initial_state("synthetic", [])
+    state = make_initial_state("synthetic", [], "FY2024-25")
     state.update(fields)
     return cast(ITRState, state)
+
+
+def test_ay_2025_26_salary_comparison_and_pdf(tmp_path):
+    import pymupdf
+    from graph.nodes.n14_generate_outputs import _build_pdf, _facts
+
+    state = taxpayer(
+        form16_partb={"gross_salary": 1500000, "basic_salary": 750000,
+                      "hra_received": 300000, "professional_tax": 2400},
+        deduction_profile={"total_80c": 150000, "education_loan_interest": 20000,
+                           "rent_paid_monthly": 10000},
+        form26as={"total_tds_salary": 110000}, user_chosen_regime="new",
+    )
+    state.update(compute_taxes(state))
+    old, new = state["old_regime"], state["new_regime"]
+    assert old and new
+    assert old["total_tax_liability"] == pytest.approx(189571.20)
+    assert new["standard_deduction"] == 75000
+    assert new["total_deductions"] == 0
+    assert new["taxable_income"] == 1425000
+    assert [row["tax"] for row in new["slab_breakdown"]] == [0, 20000, 30000, 30000, 45000]
+    assert new["tax_on_income"] == 125000
+    assert new["cess"] == 5000
+    assert new["total_tax_liability"] == 130000
+    assert new["net_payable_or_refund"] == 20000
+    state["final_tax_breakdown"] = new
+    path = tmp_path / "comparison.pdf"
+    _build_pdf(path, state, _facts(state))
+    with pymupdf.open(path) as doc:
+        comparison = " ".join(str(doc[2].get_text()).split())
+        assert "FY 2024-25 | AY 2025-26" in comparison
+        assert "Less standard deduction (16(ia)) Rs 50,000 Rs 75,000" in comparison
+        assert "Less further deductions Rs 1,70,000 Rs 0" in comparison
+        assert "Rs 2,25,000 20% Rs 45,000" in comparison
+        assert "Pay Rs 79,570 Pay Rs 20,000" in comparison
+
+
+@pytest.mark.parametrize("reported,conflict", [(0, False), (90000, False), (70000, True)])
+def test_employer_nps_is_distinct_from_employee_nps(monkeypatch, reported, conflict):
+    from types import SimpleNamespace
+    from graph.nodes import n07_build_deduction_profile as node
+
+    monkeypatch.setattr(node, "invoke_with_retry", lambda *_: SimpleNamespace(
+        content='{"employer_nps_contribution": %d}' % reported))
+    state = taxpayer(form16_partb={"gross_salary": 1500000, "basic_salary": 750000,
+                                    "deduction_80ccd1": 50000, "employer_nps_contribution": 90000})
+    state.update(node.build_deduction_profile(state))
+    assert any(f["field"] == "employer_nps_contribution" for f in state["validation_flags"]) == conflict
+    new = compute_taxes(state)["new_regime"]
+    assert new["employer_nps"] == 90000
+    assert new["taxable_income"] == 1335000
 
 
 @pytest.mark.parametrize("value", [True, "NaN", "inf", "9foo", "1,2,3", -float("inf")])

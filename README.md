@@ -1,6 +1,6 @@
 # ITR Agent
 
-Prepare and compare a resident individual’s income tax computation for **FY 2024–25 / AY 2025–26**. The application reads PDFs, interviews the taxpayer, computes both regimes and asks the user which one to use. It produces a draft computation JSON and a summary PDF. Use the official utility for filing.
+Prepare an illustrative individual tax computation for **FY 2024–25 / AY 2025–26**, **FY 2025–26 / AY 2026–27** or **TY 2026–27**. New returns default to TY 2026–27 under the Income-tax Act, 2025. Saved unversioned AY 2025–26 sessions retain their historical policy. The app compares the old and new regimes, checks source evidence and produces a versioned draft JSON and summary PDF. These are not official filing payloads.
 
 ## Run the offline demo on Windows
 
@@ -19,6 +19,14 @@ In another terminal at the repository root, run `npm.cmd --prefix frontend run d
 ## Run live document processing
 
 Change `APP_MODE` to `live` and restart the backend. Use the keys, models and startup instructions in [Setup](docs/SETUP.md). Live processing sends selected document excerpts, deduction answers and financial context to configured providers. Keep the API on loopback with a single worker.
+
+## Supported tax periods
+
+Select the period, residence, age group and government employer status before uploading. Use documents from one period. The simulator blocks mixed year labels and unresolved source conflicts. The bundled new period samples are synthetic, labelled test inputs, not official Form 130 or Form 168 layouts.
+
+The shared engine uses frozen tax policies. It retains FY 2024–25 and FY 2025–26 historical policies and defaults newly started sessions to TY 2026–27. The output includes both regime calculations, relevant statutory references and validation warnings. Verify supporting proofs and legal eligibility before relying on the estimate.
+
+See [migration details](docs/TAX_ENGINE_MIGRATION.md), [policy architecture](docs/TAX_POLICY_ARCHITECTURE.md), [statutory mapping](docs/STATUTORY_SECTION_MAPPING.md), [official sources](docs/TAX_RULE_SOURCES.md), [limitations](docs/LIMITATIONS.md) and [test report](docs/TEST_REPORT.md).
 
 ### High-value live examples
 

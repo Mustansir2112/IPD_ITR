@@ -1,3 +1,4 @@
+from tax.policies import for_state
 """Keep discovery's reported amount separate from the taxpayer's confirmed claim."""
 from langgraph.types import interrupt
 
@@ -10,13 +11,14 @@ def review_donation(state: ITRState) -> dict:
     reported = profile.get("donations_80g")
     if not reported:
         return {}
+    section = for_state(state).sections["donations"]
     answer = interrupt({
-        "type": "donation_review",
+        "type": "donation_review", "section": section,
         "reported_amount": reported,
         "cash_limit": MAX_CASH_DONATION,
     })
     review = validate_donation(answer)
     return {
         "deduction_profile": {**profile, "donation_review": review},
-        "audit_trail": [*state["audit_trail"], "Reviewed Section 80G donation"],
+        "audit_trail": [*state["audit_trail"], f"Reviewed Section {section} donation"],
     }

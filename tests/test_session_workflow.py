@@ -20,9 +20,9 @@ def demo(monkeypatch, tmp_path):
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=routes.app), base_url="http://test")
 
 
-async def start(client, names):
+async def start(client, names, tax_period="FY2024-25"):
     files = [("files", (name, (SAMPLES / name).read_bytes(), "application/pdf")) for name in names]
-    response = await client.post("/sessions/start", files=files)
+    response = await client.post("/sessions/start", data={"tax_period": tax_period}, files=files)
     assert response.status_code == 200, response.text
     return response.json()["session_id"]
 
@@ -43,6 +43,21 @@ async def event(sid):
         return json.loads(message.removeprefix("data: "))
     finally:
         await stream.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("tax_period", "year"), [
+    ("FY2024-25", "2024"), ("FY2025-26", "2025"), ("TY2026-27", "2026"),
+])
+async def test_business_example_matches_selected_period(demo, tax_period, year):
+    names = [f"business_profit_loss_{year}.pdf", f"business_bank_statement_{year}.pdf"]
+    async with demo as client:
+        sid = await start(client, names, tax_period)
+        await settle(sid)
+        current = await event(sid)
+        assert current["policy"]["tax_period"] == tax_period
+        assert current["status"] == "waiting_for_input", current
+        assert current["interrupt_data"]["type"] == "presumptive_opt_in"
 
 
 @pytest.mark.asyncio
@@ -251,3 +266,25 @@ async def test_reopen_blocked_donation(demo, regime, exclude, expected):
         pdf = await client.get(root + "/download/pdf")
         with pymupdf.open(stream=pdf.content, filetype="pdf") as document:
             assert "80G donations\n" + _rupees(expected) in document[1].get_text()
+
+
+@pytest.mark.asyncio
+async def test_period_api_rejects_unknown_and_duplicates(demo):
+    name = "salary_2026.pdf"
+    files = [("files", (name, (SAMPLES / name).read_bytes(), "application/pdf"))]
+    async with demo as client:
+        reply = await client.post("/sessions/start", files=files, data={"tax_period": "AY2027-28"})
+        assert reply.status_code == 422
+        default = (await client.get("/policies")).json()
+        assert default["default"] == "TY2026-27"
+        reply = await client.post("/sessions/start", files=files * 2)
+        assert reply.status_code == 400 and "twice" in reply.json()["detail"]
+        mismatch = [("files", ("credits_2025.pdf", (SAMPLES / "credits_2025.pdf").read_bytes(), "application/pdf"))]
+        reply = await client.post("/sessions/start", files=files + mismatch)
+        assert reply.status_code == 200
+        sid = reply.json()["session_id"]
+        await settle(sid)
+        result = (await client.get(f"/sessions/{sid}/results")).json()
+        assert result["status"] == "blocked" and not result["final_outputs_ready"]
+        assert result["policy"]["tax_period"] == "TY2026-27"
+        assert result["old_regime"] is result["new_regime"] is None

@@ -1,68 +1,25 @@
-"""Surcharge on income tax, with marginal relief. FY 2024-25 / AY 2025-26.
-
-Surcharge was absent from this engine entirely, so every return above
-Rs 50,00,000 of total income was under-computed -- by Rs 1,08,000 at Rs 60 lakh
-under the old regime, and by far more higher up. It is not a rounding detail:
-at the top band it is more than a third of the tax again.
-
-Three rules make it more than a multiplication:
-
-1. The rate steps at 50L / 1Cr / 2Cr / 5Cr, and the NEW regime is capped at
-   25% -- section 115BAC(1A) does not carry the 37% band, which is why the
-   maximum marginal rate differs between the regimes (42.744% vs 39%).
-
-2. Tax on capital gains under sections 111A, 112 and 112A never bears more
-   than 15% surcharge, whatever the taxpayer's total income. So the surcharge
-   has to be applied to two pots at two different rates.
-
-3. Marginal relief caps the jump at each threshold: crossing 50,00,000 by one
-   rupee cannot cost more than that one rupee in extra tax. Without it, income
-   of Rs 50,00,001 would pay roughly Rs 1.31 lakh more than income of
-   Rs 50,00,000.
-"""
-
-# (threshold above which the rate applies, rate). Ordered high to low so the
-# first match is the binding one.
-_BANDS_OLD: list[tuple[int, float]] = [
-    (5_00_00_000, 0.37),
-    (2_00_00_000, 0.25),
-    (1_00_00_000, 0.15),
-    (50_00_000, 0.10),
-]
-
-# Section 115BAC(1A) omits the 37% band; 25% is the ceiling under the new
-# regime. Everything below that step is identical to the old regime.
-_BANDS_NEW: list[tuple[int, float]] = [
-    (2_00_00_000, 0.25),
-    (1_00_00_000, 0.15),
-    (50_00_000, 0.10),
-]
-
-# Proviso to section 2 of the Finance Act: surcharge on the tax attributable to
-# income under sections 111A, 112 and 112A is limited to this rate.
-MAX_SURCHARGE_ON_SPECIAL_RATE_INCOME = 0.15
+"""Surcharge is calculated after rebate and before cess."""
+from tax.policies import LEGACY, Policy, Bands
 
 
-def _bands(regime: str) -> list[tuple[int, float]]:
-    if regime == "old":
-        return _BANDS_OLD
-    if regime == "new":
-        return _BANDS_NEW
-    raise ValueError(f"Unknown regime: {regime}")
+def _bands(regime: str, policy: Policy) -> Bands:
+    if regime not in ("old", "new"):
+        raise ValueError(f"Unknown regime: {regime}")
+    return policy.surcharge if regime == "old" else policy.surcharge[1:]
 
 
-def surcharge_rate(total_income: float, regime: str) -> float:
+def surcharge_rate(total_income: float, regime: str, policy: Policy = LEGACY) -> float:
     """The surcharge rate for a total income, before any cap or relief."""
-    for threshold, rate in _bands(regime):
+    for threshold, rate in _bands(regime, policy):
         if total_income > threshold:
             return rate
     return 0.0
 
 
-def band_threshold_crossed(total_income: float, regime: str) -> tuple[float, float]:
+def band_threshold_crossed(total_income: float, regime: str, policy: Policy = LEGACY) -> tuple[float, float]:
     """The threshold this income has crossed, and the rate that applied just
     below it. Marginal relief is measured from that point."""
-    bands = _bands(regime)
+    bands = _bands(regime, policy)
     for index, (threshold, _rate) in enumerate(bands):
         if total_income > threshold:
             # Bands are ordered high to low, so the next entry is the band below.
@@ -77,6 +34,9 @@ def compute_surcharge(
     tax_on_special_rate_income: float,
     regime: str,
     tax_at_threshold: float | None = None,
+    policy: Policy = LEGACY,
+    special_at_threshold: float = 0.,
+    rate_base: float | None = None,
 ) -> dict:
     """Surcharge and marginal relief on a computed tax.
 
@@ -90,7 +50,8 @@ def compute_surcharge(
     it supplies the figure; when it is omitted no relief is applied, which errs
     towards over-stating tax rather than under-stating it.
     """
-    rate = surcharge_rate(total_income, regime)
+    base = total_income if rate_base is None else rate_base
+    rate = surcharge_rate(base, regime, policy)
     if rate <= 0:
         return {
             "surcharge_rate": 0.0,
@@ -99,7 +60,7 @@ def compute_surcharge(
             "surcharge": 0.0,
         }
 
-    special_rate = min(rate, MAX_SURCHARGE_ON_SPECIAL_RATE_INCOME)
+    special_rate = min(rate, policy.special_cap)
     surcharge = (
         max(0.0, tax_on_normal_income) * rate
         + max(0.0, tax_on_special_rate_income) * special_rate
@@ -107,12 +68,13 @@ def compute_surcharge(
 
     relief = 0.0
     if tax_at_threshold is not None:
-        threshold, previous_rate = band_threshold_crossed(total_income, regime)
+        threshold, previous_rate = band_threshold_crossed(base, regime, policy)
         excess_income = total_income - threshold
         # The tax at the threshold itself already carries the surcharge of the
         # band below -- at 1 crore that is 10%, not nil. Comparing against an
         # unsurcharged figure would hand out relief that is not due.
-        tax_at_threshold_with_surcharge = tax_at_threshold * (1 + previous_rate)
+        tax_at_threshold_with_surcharge = (tax_at_threshold * (1 + previous_rate)
+                                           - special_at_threshold * max(0, previous_rate - policy.special_cap))
         total_here = tax_on_normal_income + tax_on_special_rate_income + surcharge
         excess_tax = total_here - tax_at_threshold_with_surcharge
         if excess_tax > excess_income:

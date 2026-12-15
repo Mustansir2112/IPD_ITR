@@ -1,24 +1,11 @@
+from tax.policies import for_state
+from graph.nodes.n12_generate_json import DEDUCTION_FIELDS
 from math import isclose
 
 from tax.money import round_to_ten
 from graph.nodes.n04_verify import is_valid_pan
 from graph.state import ITRState
 from tax.donations import donation_deduction
-from tax.deductions import (
-    MAX_80C,
-    MAX_80CCD_1B,
-    MAX_80D_PARENTS_SENIOR,
-    MAX_80D_SELF_FAMILY_SENIOR,
-    MAX_SECTION_24,
-)
-
-CAPS = {
-    "Section80C": MAX_80C,
-    "Section80CCD1B": MAX_80CCD_1B,
-    "Section80D_SelfFamily": MAX_80D_SELF_FAMILY_SENIOR,
-    "Section80D_Parents": MAX_80D_PARENTS_SENIOR,
-    "Section24b_HomeLoanInterest": MAX_SECTION_24,
-}
 
 def _num(value) -> float:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
@@ -32,7 +19,12 @@ def _python_rules(state: ITRState) -> list[dict]:
     payload = state.get("itr_json_payload") or {}
     filing = payload.get("FilingInformation") or {}
     income = payload.get("IncomeDetails") or {}
+    policy = for_state(state)
     via = payload.get("DeductionsVI_A") or {}
+    if "Deductions" in payload:
+        via = {k: payload["Deductions"].get(v, 0.) for k, v in DEDUCTION_FIELDS.items()}
+    if payload.get("TaxPolicy", policy.metadata()) != policy.metadata():
+        flags.append({"field": "policy_id", "severity": "error", "issue": "Tax policy mismatch."})
     computation = payload.get("TaxComputation") or {}
     taxes_paid = payload.get("TaxesPaid") or {}
 
@@ -73,7 +65,11 @@ def _python_rules(state: ITRState) -> list[dict]:
                       "issue": f"TDS of {tds:,.0f} exceeds gross salary of {gross:,.0f}.",
                       "severity": "error"})
 
-    for field, cap in CAPS.items():
+    limits = policy.limits
+    caps = {"Section80C": limits.investments, "Section80CCD1B": limits.additional_nps,
+            "Section80D_SelfFamily": limits.senior_health, "Section80D_Parents": limits.senior_health,
+            "Section24b_HomeLoanInterest": limits.housing}
+    for field, cap in caps.items():
         claimed = _num(via.get(field))
         if claimed > cap:
             flags.append({"field": field,
@@ -109,10 +105,19 @@ def _python_rules(state: ITRState) -> list[dict]:
                 or claimed != donation_deduction(review, adjusted)
                 or claimed != _num(via.get("Section80G_Donations"))):
             flags.append({"field": "80G", "severity": "error",
-                          "issue": "Review the donation and confirm its Section 80G category or exclude the claim."})
-    if state.get("capital_gains") and taxable <= 700000 and computation.get("CapitalGainsTax"):
+                          "issue": f"Confirm the Section {policy.sections['donations']} donation category or exclude it."})
+    if state.get("capital_gains") and policy.split_gains and taxable <= policy.rebate[0] and computation.get("CapitalGainsTax"):
         flags.append({"field": "capital_gains", "severity": "error",
                       "issue": "Special-rate gains near the rebate threshold require manual review."})
+    if policy.split_gains and state.get("capital_gains") and taxable > 20000000:
+        flags.append({"field": "capital_gains", "severity": "error",
+                      "issue": "Historical enhanced surcharge with special-rate income needs review."})
+    if not policy.split_gains and state.get("capital_gains"):
+        selected = state.get("final_tax_breakdown") or {}
+        special = _num(selected.get("special_rate_income"))
+        if any(special > threshold and threshold < taxable <= threshold * 1.15 for threshold, _ in policy.surcharge):
+            flags.append({"field": "surcharge", "severity": "error",
+                          "issue": "Mixed special-rate gains near a surcharge threshold need manual review."})
     if "RefundOrPayable" in payload:
         # Liability includes net surcharge (relief already deducted). The balance
         # can legitimately be zero or a refund even for a large liability.
@@ -122,7 +127,7 @@ def _python_rules(state: ITRState) -> list[dict]:
         ))
         credits = _num(taxes_paid.get("TotalTaxesPaid"))
         payments = sum(_num(taxes_paid.get(k)) for k in (
-            "TDSOnSalary", "TDSOther", "AdvanceTax", "SelfAssessmentTax"
+            "TDSOnSalary", "TDSOther", "TCS", "AdvanceTax", "SelfAssessmentTax"
         ))
         # Individual exported amounts round to paise. Four independently
         # rounded entries can differ from their rounded sum by up to two paise.
@@ -131,7 +136,8 @@ def _python_rules(state: ITRState) -> list[dict]:
         if selected:
             net = round_to_ten(_num(selected.get("total_tax_liability"))
                                - _num(selected.get("tds_already_paid"))
-                               - _num(selected.get("advance_tax_paid")))
+                               - _num(selected.get("advance_tax_paid"))
+                               - _num(selected.get("tcs")))
         else:
             net = round_to_ten(liability - credits)
         position = payload["RefundOrPayable"]

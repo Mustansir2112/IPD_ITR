@@ -1,3 +1,4 @@
+from tax.policies import for_state
 from graph.nodes._computation import compute_comparison
 from graph.state import ITRState
 
@@ -81,6 +82,9 @@ def compute_taxes(state: ITRState) -> dict:
         )
     )
 
+    policy = for_state(state)
+    flags = [dict(flag, issue=policy.document_label(flag["issue"])) for flag in flags]
+    audit = [policy.document_label(line) for line in audit]
     return {
         "old_regime": old_regime,
         "new_regime": new_regime,

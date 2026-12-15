@@ -1,3 +1,5 @@
+from ocr.documents import evidence
+from tax.policies import for_state
 from pathlib import Path
 
 from graph.nodes.n04_verify import is_valid_pan
@@ -51,6 +53,7 @@ def parse_financials(state: ITRState) -> dict:
 
     flags = list(state.get("validation_flags") or [])
     merged: dict = {}
+    sources = list(state.get("evidence") or [])
     for doc in documents:
         raw = extract(doc.get("raw_text") or "", TEMPLATE_PATH)
         if not raw:
@@ -66,6 +69,7 @@ def parse_financials(state: ITRState) -> dict:
             flags.append({"field": "user_pan", "severity": "error",
                           "issue": "Business documents show inconsistent taxpayer identities."})
         scored = score_extraction(raw, "itr3_pl")
+        sources.extend(evidence(doc, raw, {}, for_state(state), scored["extraction_confidence"]))
         extraction_confidence["itr3_pl"] = scored["extraction_confidence"]
         audit.append(
             f"nb02_parse_financials: {doc.get('filename')} -> "
@@ -134,6 +138,7 @@ def parse_financials(state: ITRState) -> dict:
     )
 
     result = {
+        "evidence": sources,
         "pl_statement": merged,
         "validation_flags": flags,
         "gross_receipts": gross_receipts,

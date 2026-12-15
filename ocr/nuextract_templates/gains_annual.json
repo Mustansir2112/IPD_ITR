@@ -1,0 +1,21 @@
+{
+  "equity_stcg": "number - qualifying STT short term equity or equity fund gains",
+  "equity_ltcg": "number - qualifying STT long term equity or equity fund gains",
+  "debt_stcg": "number - short term capital gain on debt mutual funds or bonds",
+  "debt_ltcg": "number - long term capital gain on debt mutual funds or bonds",
+  "property_stcg": "number - short term capital gain on sale of immovable property",
+  "property_ltcg_from_23jul_indexed": "number - the same gain on property sold ON OR AFTER 23 July 2024 but computed WITH indexation, if the statement shows both figures",
+  "property_ltcg": "number - long term capital gain on immovable property for the whole year, only if the statement does NOT split it at 23 July 2024",
+  "property_acquisition_date": "string - the date the immovable property was originally purchased, in YYYY-MM-DD format",
+  "property_sale_date": "string - the date the immovable property was sold, in YYYY-MM-DD format",
+  "property_sale_value": "number - total consideration received on property sale",
+  "property_cost_of_acquisition": "number - original purchase cost of the property",
+  "property_improvement_cost": "number - cost of improvement claimed",
+  "total_short_term_gains": "number - sum of all short term capital gains",
+  "total_long_term_gains": "number - sum of all long term capital gains",
+  "stt_paid": "number - securities transaction tax paid",
+  "capital_loss": "number - any loss or loss brought forward",
+  "unsupported_gain": "number - any gains other than the classified gains",
+  "equity_acquisition_date": "string - YYYY-MM-DD only for a single listed equity transfer",
+  "equity_sale_date": "string - YYYY-MM-DD only for a single listed equity transfer"
+}

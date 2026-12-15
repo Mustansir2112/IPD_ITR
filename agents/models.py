@@ -29,15 +29,15 @@ from langchain_ollama import ChatOllama
 
 def _local(**options):
     return ChatOllama(model=settings.LOCAL_CLASSIFY_MODEL, base_url=OLLAMA_ORIGIN,
-                      temperature=0, keep_alive="5m" if settings.APP_MODE == "team" else 0,
+                      temperature=0, keep_alive="5m" if settings.APP_MODE in ("team", "local") else 0,
                       client_kwargs={"timeout": 90, "trust_env": False}, **options)
 
 
 local_classify = _local()
-local_interview = _local(num_predict=160, num_ctx=4096) if settings.APP_MODE == "team" else None
+local_interview = _local(num_predict=160, num_ctx=4096) if settings.APP_MODE in ("team", "local") else None
 profile_reader = (_local(format="json", num_predict=650, num_ctx=4096)
-                  if settings.APP_MODE == "team" else groq_large)
-activity_reader = profile_reader if settings.APP_MODE == "team" else groq_fast
+                  if settings.APP_MODE in ("team", "local") else groq_large)
+activity_reader = profile_reader if settings.APP_MODE in ("team", "local") else groq_fast
 
 
 _RETRY_DELAY = re.compile(r"retryDelay['\"]?\s*:\s*['\"]?(\d+(?:\.\d+)?)")

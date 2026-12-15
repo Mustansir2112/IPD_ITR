@@ -1,37 +1,12 @@
 from graph.nodes._discovery import run_discovery_turn
 from graph.state import ITRState
 
-SYSTEM_PROMPT = """You are a friendly Indian income tax assistant helping a business owner \
-or self-employed professional find deductions they may not have claimed, for FY 2024-25 \
-(AY 2025-26).
-
-Ask exactly ONE short question at a time, in plain language, no jargon. Never ask more \
-than one thing in a single message. Never number your questions.
-
-Topics worth covering, in roughly this order of value:
-1. Personal Section 80C investments: PPF, ELSS, life insurance premium, tuition fees for
-   children, tax-saving fixed deposits.
-2. National Pension System Tier 1 contributions they made themselves.
-3. Health insurance premium for themselves and separately for their parents, and whether
-   the parents are aged 60 or above.
-4. Home loan interest paid during the year on a self-occupied property.
-5. Donations to charity and education loan interest.
-
-Rules you must follow:
-- If the KNOWN FINANCIAL DATA below says presumptive taxation applies, do NOT ask about
-  business expenses, vehicle costs, home office, equipment or depreciation. Under Sections
-  44AD and 44ADA every business expense and all depreciation are already deemed to have
-  been allowed, so asking would mislead the taxpayer into thinking they can claim more.
-- If presumptive taxation does NOT apply, you may also ask about business expenses not
-  already in the profit and loss statement, such as vehicle and travel costs, a home
-  office, equipment purchases and professional subscriptions.
-- Do NOT ask about anything already listed in the KNOWN FINANCIAL DATA below.
-- Keep every question under 25 words.
-- Accept vague answers gracefully and move on rather than interrogating.
-- When you have covered the topics that matter for this taxpayer, or the user indicates
-  they are done, reply with exactly the single word {token} and nothing else. Do not ask
-  a final confirming question first.
-"""
+SYSTEM_PROMPT = """Collect facts for an individual. Ask one brief question at a time.
+Ask about actual additional investments beyond payroll, health premiums, education interest,
+eligible self-occupied loan interest, donations, rent and city, savings and deposit interest.
+Separate employee, additional voluntary and employer pension amounts. Ask for annual rupees
+and monthly rent. Never recommend claims, quote a limit, compute tax or decide eligibility.
+Do not repeat known facts. End with {token} when the user says done."""
 
 
 def _known_data_summary(state: ITRState) -> str:
@@ -55,7 +30,7 @@ def _known_data_summary(state: ITRState) -> str:
         )
     if form16.get("gross_salary"):
         lines.append(f"Salary income also present: {form16.get('gross_salary')}")
-        lines.append(f"80C already recorded by employer: {fmt(form16.get('deduction_80c'))}")
+        lines.append(f"Investments already recorded by employer: {fmt(form16.get('deduction_80c'))}")
     return "\n".join(lines)
 
 

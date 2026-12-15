@@ -23,6 +23,7 @@ from graph.nodes.n12_generate_json import generate_json
 from graph.nodes.n13_validate import validate_output
 from graph.nodes.n14_generate_outputs import generate_outputs
 from graph.nodes.review_extraction import review_extraction
+from graph.nodes.review_claims import review_claims
 from graph.nodes.review_donation import review_donation
 from graph.state import ITRState
 from storage.checkpointer import get_checkpointer
@@ -92,6 +93,7 @@ def get_graph():
     add("nb05_business_discovery", business_discovery)
     add("n07_build_profile", build_deduction_profile)
     add("n08_reconcile_tds", reconcile_tds)
+    add("review_claims", review_claims)
     add("review_donation", review_donation)
     add("n09_compute_taxes", compute_taxes)
     add("n10_optimize", optimize_taxes)
@@ -102,9 +104,11 @@ def get_graph():
 
     # -- Entry and common ingestion -------------------------------------------
     b.set_entry_point("n01_ingest")
-    b.add_edge("n01_ingest", "n02_classify")
+    b.add_conditional_edges("n01_ingest", lambda state: END if state.get("current_phase") == "validation_blocked"
+                            else "n02_classify", [END, "n02_classify"])
     b.add_edge("n02_classify", "n03_parse")
-    b.add_edge("n03_parse", "review_extraction")
+    b.add_conditional_edges("n03_parse", lambda state: END if state.get("current_phase") == "validation_blocked"
+                            else "review_extraction", [END, "review_extraction"])
     b.add_edge("review_extraction", "n04_verify")
     b.add_edge("n04_verify", "nb01_classify_business")
 
@@ -143,7 +147,8 @@ def get_graph():
 
     # -- Both tracks merge at n07 and share TDS reconciliation, then split so
     #    only the salaried track runs the salary-only tax computation ---------
-    b.add_edge("n07_build_profile", "n08_reconcile_tds")
+    b.add_edge("n07_build_profile", "review_claims")
+    b.add_edge("review_claims", "n08_reconcile_tds")
     b.add_edge("n08_reconcile_tds", "review_donation")
     b.add_conditional_edges(
         "review_donation",

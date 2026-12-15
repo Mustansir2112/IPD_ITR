@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     # -- Environment -----------------------------------------------------
     ENV: str = "development"
-    APP_MODE: Literal["live", "demo", "team"] = "live"
+    APP_MODE: Literal["live", "demo", "team", "local"] = "live"
 
     # -- API keys ----------------------------------------------------------
     GROQ_API_KEY: str = ""
@@ -59,6 +59,6 @@ class Settings(BaseSettings):
 
 
 # The isolated team worker never reads development .env credentials.
-settings = Settings(_env_file=None) if os.getenv("APP_MODE") == "team" else Settings()
+settings = Settings(_env_file=None) if os.getenv("APP_MODE") in ("team", "local") else Settings()
 OLLAMA_ORIGIN = (f"http://127.0.0.1:{settings.TEAM_OLLAMA_PORT}"
                  if settings.APP_MODE == "team" else "http://localhost:11434")

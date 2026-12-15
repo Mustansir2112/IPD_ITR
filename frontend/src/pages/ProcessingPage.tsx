@@ -116,6 +116,33 @@ export function ProcessingPage() {
                 />
               )}
 
+              {interruptData.type === "claim_review" && (
+                <Card title="Check eligibility and amounts">
+                  <form className="space-y-4 text-sm" onSubmit={event => {
+                    event.preventDefault();
+                    void submit({action:"confirm", housing_category:new FormData(event.currentTarget).get("housing")});
+                  }}>
+                    <p>{interruptData.policy} · Confirm each amount was paid, qualifies and appears only once.</p>
+                    {interruptData.items.map(item =>
+                      <div key={item.label} className="flex justify-between gap-3">
+                        <span>{item.label}</span><strong>{typeof item.amount === "number"
+                          ? item.amount.toLocaleString("en-IN") : item.amount}</strong>
+                      </div>)}
+                    {interruptData.housing && (
+                      <label className="block">Loan and completion conditions
+                        <select required name="housing" defaultValue="" className="mt-2 w-full rounded border p-2">
+                          <option value="">Select the applicable case</option>
+                          <option value="qualified">Certified purchase or construction completed within five years of borrowing year end</option>
+                          <option value="other">Other eligible interest, lower limit</option>
+                        </select>
+                      </label>
+                    )}
+                    <button type="submit" disabled={submitting} className="btn-primary w-full">Confirm these facts</button>
+                    <button type="button" disabled={submitting} className="btn-secondary w-full"
+                      onClick={() => void submit({action:"exclude"})}>Exclude optional claims and keep interest income</button>
+                  </form>
+                </Card>
+              )}
               {interruptData.type === "donation_review" && (
                 <DonationReview
                   interrupt={interruptData}
@@ -123,6 +150,8 @@ export function ProcessingPage() {
                   onAnswer={(answer) => void submit(answer)}
                 />
               )}
+              {interruptData.type === "regime_selection" && interruptData.policy &&
+                <p className="mb-3 text-sm font-semibold">{interruptData.policy.period_label} · {interruptData.policy.legislation}</p>}
               {interruptData.type === "regime_selection" && (
                 <RegimeComparison
                   recommendedRegime={interruptData.recommended_regime}

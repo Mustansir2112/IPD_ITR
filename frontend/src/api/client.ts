@@ -2,6 +2,7 @@ import axios from "axios";
 
 import type {
   HealthResponse,
+  TaxPolicy,
   ResultsResponse,
   StartSessionResponse,
 } from "../types";
@@ -13,8 +14,13 @@ export const teamMode = document.querySelector('meta[name="itr-team"]') !== null
 
 const api = axios.create({ baseURL: "/api" });
 
-export async function startSession(files: File[]): Promise<StartSessionResponse> {
+export async function getPolicies() {
+  return (await api.get<{ default: string; policies: TaxPolicy[] }>("/policies")).data;
+}
+
+export async function startSession(files: File[], options: Record<string, string>): Promise<StartSessionResponse> {
   const form = new FormData();
+  for (const [key, value] of Object.entries(options)) form.append(key, value);
   files.forEach((file) => form.append("files", file));
   const { data } = await api.post<StartSessionResponse>("/sessions/start", form);
   return data;

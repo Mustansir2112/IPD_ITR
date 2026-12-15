@@ -1,3 +1,4 @@
+from tax.policies import for_state
 from graph.state import ITRState
 from tax.capital_gains import normalise_capital_gains
 from tax.money import optional_amount
@@ -7,6 +8,15 @@ def _num(value) -> float:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return round(float(value), 2)
     return 0.0
+
+
+DEDUCTION_FIELDS = {
+    "Section80C": "investments", "Section80CCD1B": "additional_nps",
+    "Section80CCD2": "employer_nps", "Section80D_SelfFamily": "health_insurance",
+    "Section80D_Parents": "parents_health_insurance", "Section80G_Donations": "donations",
+    "Section80E_EducationLoanInterest": "education", "Section80TTA": "savings",
+    "Section80TTB": "deposits", "TotalChapterVIA": "total",
+}
 
 
 def generate_json(state: ITRState) -> dict:
@@ -37,9 +47,20 @@ def generate_json(state: ITRState) -> dict:
     deductions_via["TotalChapterVIA"] = max(0.0, _num(breakdown.get("total_deductions")) - housing)
     net_payable = _num(breakdown.get("net_payable_or_refund"))
 
-    payload = {
+    policy = for_state(state)
+    payload: dict = {
+        "SchemaVersion": policy.metadata()["schema_version"],
+        "TaxPolicy": policy.metadata(),
+        "OfficialFilingSchema": False,
+        "Warnings": state.get("validation_flags", []),
+        "Excluded": ["Interest and late fees", "Filing and payment"],
+        "Comparison": {name: state.get(name) for name in ("old_regime", "new_regime")},
+        "Recommendation": {"regime": state.get("recommended_regime"), "reason": state.get("recommendation_reason")},
+        "RuleSources": state.get("rule_sources", []),
         "ArtifactType": "Draft tax computation",
         "FilingInformation": {
+            "Resident": state.get("resident", True),
+            "AgeGroup": breakdown.get("age_bracket"),
             "AssessmentYear": state.get("assessment_year"),
             "FinancialYear": state.get("financial_year"),
             "PAN": state.get("user_pan"),
@@ -51,6 +72,7 @@ def generate_json(state: ITRState) -> dict:
             "EmployerTAN": parta.get("employer_tan"),
         },
         "IncomeDetails": {
+            "LeaveTravelExemption": _num(breakdown.get("lta_exemption")),
             "GrossSalary": _num(breakdown.get("gross_salary")),
             "BasicSalary": _num(optional_amount(form16.get("basic_salary"))),
             "HRAReceived": _num(optional_amount(form16.get("hra_received"))),
@@ -90,6 +112,11 @@ def generate_json(state: ITRState) -> dict:
         },
         "DeductionsVI_A": deductions_via,
         "TaxComputation": {
+            "SlabBreakdown": breakdown.get("slab_breakdown"),
+            "Rebate": _num(breakdown.get("rebate")),
+            "RebateMarginalRelief": _num(breakdown.get("rebate_relief")),
+            "SurchargeMarginalRelief": _num(breakdown.get("surcharge_relief")),
+            "SpecialRates": breakdown.get("capital_gains_breakdown"),
             "TotalIncome": _num(breakdown.get("total_income_including_gains")),
             "TaxOnTotalIncome": _num(breakdown.get("tax_on_income")),
             "RebateSection87A": _num(breakdown.get("rebate_87a")),
@@ -109,7 +136,8 @@ def generate_json(state: ITRState) -> dict:
             "TDSOther": _num(breakdown.get("other_tds")),
             "AdvanceTax": _num(optional_amount(form26as.get("advance_tax_paid"))),
             "SelfAssessmentTax": _num(optional_amount(form26as.get("self_assessment_tax_paid"))),
-            "TotalTaxesPaid": _num(breakdown.get("tds_already_paid"))
+            "TCS": _num(breakdown.get("tcs")),
+            "TotalTaxesPaid": _num(breakdown.get("tcs")) + _num(breakdown.get("tds_already_paid"))
                               + _num(breakdown.get("advance_tax_paid")),
         },
         "RefundOrPayable": {
@@ -119,6 +147,23 @@ def generate_json(state: ITRState) -> dict:
         },
     }
 
+    if policy.split_gains and not breakdown.get("tcs"):
+        payload["TaxesPaid"].pop("TCS")  # Preserve the v1 historical credit shape when absent.
+    if not policy.split_gains:
+        payload["ScheduleCapitalGains"] = {"Amounts": capital_gains, "Calculation": breakdown.get("capital_gains_breakdown")}
+    if not policy.assessment:
+        filing = payload["FilingInformation"]
+        filing["TaxYear"] = filing.pop("FinancialYear")
+        filing.pop("AssessmentYear")
+        filing["IllustrativeFormOnly"] = filing.pop("ITRFormType")
+        payload["Deductions"] = {DEDUCTION_FIELDS[key]: amount for key, amount in payload.pop("DeductionsVI_A").items()}
+        payload["TaxComputation"].pop("RebateSection87A")
+        income = payload["IncomeDetails"]
+        for field, name in (("HRAExemptionSection10_13A", "HRAExemption"),
+                            ("StandardDeductionSection16ia", "StandardDeduction"),
+                            ("ProfessionalTaxSection16iii", "ProfessionalTax"),
+                            ("Section24b_HomeLoanInterest", "HousingInterest")):
+            income[name] = income.pop(field)
     audit.append(
         "n12_generate_json: ITR payload built for {} under the {} regime, status {}".format(
             state.get("itr_form_type"), payload["FilingInformation"]["TaxRegimeOpted"],

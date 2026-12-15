@@ -20,7 +20,7 @@ def build_state(**overrides) -> ITRState:
     typed state at runtime, so the cast just tells the checker what the factory
     already guarantees.
     """
-    state = make_initial_state("test", [])
+    state = make_initial_state("test", [], "FY2024-25")
     state["form16_partb"] = {
         "gross_salary": 8_00_000,
         "basic_salary": 4_00_000,
@@ -174,7 +174,7 @@ class TestForm16PartAOnly:
     deducted produced a return claiming nil income and nil credit."""
 
     def part_a_only(self):
-        state = make_initial_state("test", [])
+        state = make_initial_state("test", [], "FY2024-25")
         state["form16_parta"] = {
             "employee_pan": "DBIVL4050C",
             "total_amount_paid": 14_89_086,
@@ -204,14 +204,14 @@ class TestForm16PartAOnly:
         assert result["old_regime"]["tds_already_paid"] == pytest.approx(90_000)
 
     def test_no_documents_at_all_raises_a_blocking_error(self):
-        result = compute_taxes(cast(ITRState, make_initial_state("test", [])))
+        result = compute_taxes(cast(ITRState, make_initial_state("test", [], "FY2024-25")))
         blocking = [f for f in result["validation_flags"] if f["severity"] == "error"]
         assert blocking, "a return with no income at all must be flagged as unfilable"
 
 
 class TestMissingDataIsSurvivable:
     def test_business_taxpayer_with_no_form16_does_not_crash(self):
-        state = cast(ITRState, make_initial_state("test", []))
+        state = cast(ITRState, make_initial_state("test", [], "FY2024-25"))
         result = compute_taxes(state)
         assert result["old_regime"]["taxable_income"] == 0.0
         assert result["new_regime"]["taxable_income"] == 0.0

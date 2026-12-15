@@ -1,3 +1,4 @@
+from tax.policies import for_state
 from graph.nodes._income import (
     derive_advance_tax,
     derive_gross_salary,
@@ -32,15 +33,27 @@ def compute_comparison(state: ITRState, business_income: float | None = None) ->
     salary_tds = tds_paid
     other_tds = _to_number((state.get("form26as") or {}).get("total_tds_non_salary"))
     tds_paid += other_tds
-    advance_tax = derive_advance_tax(state)
+    statement = state.get("form26as") or {}
+    self_paid = _to_number(statement.get("self_assessment_tax_paid"))
+    advance_tax = round(derive_advance_tax(state) - self_paid, 2)
+    policy = for_state(state)
+    gross_source = policy.document_label(gross_source)
+    tds_source = policy.document_label(tds_source)
+    resident = state.get("resident", True)
+    tcs = _to_number(statement.get("total_tcs"))
+    da = _to_number(form16.get("qualifying_da"))
 
     deductions = {
+        "employee_nps": 0. if profile.get("exclude_employee_nps") else _to_number(form16.get("deduction_80ccd1")),
+        "annuity": _to_number(form16.get("annuity")),
+        "eligible_lta": _to_number(form16.get("lta_exemption")),
         "total_80c": _to_number(profile.get("total_80c")),
         "nps_additional": _to_number(profile.get("nps_additional")),
         "health_insurance_self": _to_number(profile.get("health_insurance_self")),
         "health_insurance_parents": _to_number(profile.get("health_insurance_parents")),
         "self_senior_citizen": bool(profile.get("self_senior_citizen")),
         "parents_senior_citizen": bool(profile.get("parents_senior_citizen")),
+        "housing_category": profile.get("housing_category"),
         "home_loan_interest": _to_number(profile.get("home_loan_interest")),
         "education_loan_interest": _to_number(profile.get("education_loan_interest")),
         "donation_review": profile.get("donation_review"),
@@ -49,13 +62,14 @@ def compute_comparison(state: ITRState, business_income: float | None = None) ->
     }
 
     capital_gains = normalise_capital_gains(state.get("capital_gains") or {})
-    age_bracket = profile.get("age_bracket") or (
+    age_bracket = state.get("age_group") or profile.get("age_bracket") or (
         "senior" if profile.get("self_senior_citizen") else "below_60"
     )
     employer_nps = _to_number(profile.get("employer_nps_contribution"))
     other_income = derive_other_income(profile)
 
     old_regime = compute_old_regime(
+        policy=policy, resident=resident, tcs=tcs, self_assessment=self_paid, qualifying_da=da,
         gross_salary=gross_salary,
         basic_salary=basic_salary,
         hra_received=hra_received,
@@ -69,9 +83,10 @@ def compute_comparison(state: ITRState, business_income: float | None = None) ->
         capital_gains=capital_gains,
         age_bracket=age_bracket,
         employer_nps_contribution=employer_nps,
-        government_employee=bool(profile.get("government_employee")),
+        government_employee=state.get("government_employer", bool(profile.get("government_employee"))),
     )
     new_regime = compute_new_regime(
+        policy=policy, resident=resident, tcs=tcs, self_assessment=self_paid, qualifying_da=da,
         gross_salary=gross_salary,
         professional_tax=professional_tax,
         tds_paid=tds_paid,

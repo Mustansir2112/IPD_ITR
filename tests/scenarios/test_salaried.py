@@ -51,7 +51,7 @@ from graph.state import ITRState, make_initial_state
 
 
 def priya_sharma() -> ITRState:
-    state = make_initial_state("scenario-salaried-1", [])
+    state = make_initial_state("scenario-salaried-1", [], "FY2024-25")
     state["form16_parta"] = {
         "employee_pan": "ABCPS1234F",
         "total_amount_paid": 15_00_000,
@@ -141,7 +141,7 @@ class TestScenario1PriyaSharma:
 
 
 def arun_menon() -> ITRState:
-    state = make_initial_state("scenario-salaried-2", [])
+    state = make_initial_state("scenario-salaried-2", [], "FY2024-25")
     state["form16_partb"] = {
         "employee_pan": "AXBPM9876R",
         "gross_salary": 9_00_000,
@@ -189,7 +189,7 @@ class TestScenario2RefundCase:
 
 
 def senior_with_gains() -> ITRState:
-    state = make_initial_state("scenario-salaried-3", [])
+    state = make_initial_state("scenario-salaried-3", [], "FY2024-25")
     state["form16_partb"] = {
         "employee_pan": "BXYPS4321K",
         "gross_salary": 6_00_000,
