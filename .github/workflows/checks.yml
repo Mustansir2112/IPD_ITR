@@ -17,12 +17,12 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: python -m venv .venv
       - run: .venv/bin/python -m pip install -r requirements-dev.txt
-      - run: .venv/bin/python -m pytest -q
-      - run: .venv/bin/ruff check api agents demo graph ocr storage tax --select F,E9
       - run: npm ci
         working-directory: frontend
       - run: npm run lint && npm run typecheck && npm run build
         working-directory: frontend
+      - run: .venv/bin/python -m pytest -q
+      - run: .venv/bin/ruff check api agents demo graph ocr storage tax --select F,E9
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
       - run: npm test
